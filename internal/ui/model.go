@@ -107,10 +107,6 @@ type model struct {
 	songLinesOffset int
 	lyricsSongID    string
 	lyricsLoading   bool
-
-	// Lyrics fetched ahead of time for the next track, keyed by song id.
-	prefetchedLyrics map[string][]api.StructuredLyrics
-	prefetchOrder    []string
 }
 
 type HelpModel struct {
@@ -170,13 +166,6 @@ type createShareMsg struct {
 }
 
 type getLyricsMsg struct {
-	id     string
-	result []api.StructuredLyrics
-}
-
-// lyricsPrefetchedMsg carries lyrics fetched for a track that is not playing
-// yet, so the media player can show them without a network round trip.
-type lyricsPrefetchedMsg struct {
 	id     string
 	result []api.StructuredLyrics
 }

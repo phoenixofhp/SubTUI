@@ -11,6 +11,7 @@ import (
 
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
 	"github.com/MattiaPun/SubTUI/v2/internal/covercache"
+	"github.com/MattiaPun/SubTUI/v2/internal/lyricscache"
 	tea "github.com/charmbracelet/bubbletea"
 	_ "golang.org/x/image/webp"
 )
@@ -213,6 +214,38 @@ func fetchCoverArt(coverArtID string) tea.Msg {
 	return coverArtMsg{img: img}
 }
 
+var (
+	lyricsCacheOnce sync.Once
+	lyricsCache     *lyricscache.Cache
+)
+
+// getLyricsCache lazily creates the shared lyrics cache from the settings in
+// the [cache.lyrics] section.
+func getLyricsCache() *lyricscache.Cache {
+	lyricsCacheOnce.Do(func() {
+		settings := api.AppConfig.Cache.Lyrics
+
+		dir := settings.Dir
+		if dir == "" {
+			userCacheDir, err := os.UserCacheDir()
+			if err != nil {
+				userCacheDir = os.TempDir()
+			}
+			dir = filepath.Join(userCacheDir, "subtui", "lyrics")
+		}
+
+		lyricsCache = lyricscache.New(
+			lyricscache.Config{
+				Dir:          dir,
+				MaxDiskBytes: int64(settings.MaxSizeMB) << 20,
+			},
+			api.SubsonicGetLyrics,
+		)
+	})
+
+	return lyricsCache
+}
+
 func getPlayQueue() tea.Cmd {
 	return func() tea.Msg {
 		result, err := api.SubsonicGetQueue()
@@ -280,7 +313,11 @@ func getLyricsCmd(ID string) tea.Cmd {
 			return nil
 		}
 
-		result, err := api.SubsonicGetLyrics(ID)
+		if !api.AppConfig.Cache.Lyrics.Enabled {
+			return fetchLyrics(ID)
+		}
+
+		result, err := getLyricsCache().Get(ID)
 		if err != nil {
 			// Report the failed request as an empty result so the lyrics pane
 			// stops waiting for it instead of showing the loading state forever.
@@ -291,20 +328,28 @@ func getLyricsCmd(ID string) tea.Cmd {
 	}
 }
 
-// prefetchLyricsCmd fetches lyrics ahead of time for a track that is queued
-// next. Nothing is displayed; the result is kept until that track starts.
+// fetchLyrics requests lyrics without touching the cache.
+func fetchLyrics(ID string) tea.Msg {
+	result, err := api.SubsonicGetLyrics(ID)
+	if err != nil {
+		return getLyricsMsg{id: ID}
+	}
+
+	return getLyricsMsg{id: ID, result: result}
+}
+
+// prefetchLyricsCmd fetches lyrics ahead of time for the track that is queued
+// next and stores them in the cache. Nothing is displayed.
 func prefetchLyricsCmd(ID string) tea.Cmd {
 	return func() tea.Msg {
-		if ID == "" {
+		// Without the cache the lyrics would be downloaded and thrown away.
+		if ID == "" || !api.AppConfig.Cache.Lyrics.Enabled {
 			return nil
 		}
 
-		result, err := api.SubsonicGetLyrics(ID)
-		if err != nil {
-			return nil
-		}
+		_, _ = getLyricsCache().Get(ID)
 
-		return lyricsPrefetchedMsg{id: ID, result: result}
+		return nil
 	}
 }
 

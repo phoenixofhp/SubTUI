@@ -5,11 +5,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// maxPrefetchedLyrics bounds the lyrics kept for upcoming tracks. Only the next
-// track is prefetched, so a handful of entries is plenty even when the user
-// skips through the queue quickly.
-const maxPrefetchedLyrics = 8
-
 // nextSong returns the track that will play after the current one.
 func (m model) nextSong() (api.Song, bool) {
 	if len(m.queue) == 0 || m.queueIndex < 0 || m.queueIndex >= len(m.queue) {
@@ -52,48 +47,9 @@ func (m model) prefetchNextTrackCmd() tea.Cmd {
 		cmds = append(cmds, prefetchCoverArtCmd(next.CoverArtID()))
 	}
 
-	cmds = append(cmds, prefetchLyricsCmd(next.ID))
+	if api.AppConfig.Cache.Lyrics.Enabled {
+		cmds = append(cmds, prefetchLyricsCmd(next.ID))
+	}
 
 	return tea.Batch(cmds...)
-}
-
-// storePrefetchedLyrics keeps lyrics for a track that is not playing yet.
-func (m *model) storePrefetchedLyrics(id string, lyrics []api.StructuredLyrics) {
-	if id == "" {
-		return
-	}
-
-	if m.prefetchedLyrics == nil {
-		m.prefetchedLyrics = make(map[string][]api.StructuredLyrics)
-	}
-
-	if _, exists := m.prefetchedLyrics[id]; !exists {
-		m.prefetchOrder = append(m.prefetchOrder, id)
-	}
-	m.prefetchedLyrics[id] = lyrics
-
-	for len(m.prefetchOrder) > maxPrefetchedLyrics {
-		oldest := m.prefetchOrder[0]
-		m.prefetchOrder = m.prefetchOrder[1:]
-		delete(m.prefetchedLyrics, oldest)
-	}
-}
-
-// takePrefetchedLyrics returns and forgets the prefetched lyrics for a track.
-func (m *model) takePrefetchedLyrics(id string) ([]api.StructuredLyrics, bool) {
-	lyrics, ok := m.prefetchedLyrics[id]
-	if !ok {
-		return nil, false
-	}
-
-	delete(m.prefetchedLyrics, id)
-
-	for i, candidate := range m.prefetchOrder {
-		if candidate == id {
-			m.prefetchOrder = append(m.prefetchOrder[:i], m.prefetchOrder[i+1:]...)
-			break
-		}
-	}
-
-	return lyrics, true
 }

@@ -291,8 +291,6 @@ func (m model) handleStatus(msg statusMsg) (tea.Model, tea.Cmd) {
 		m.songLinesOffset = 0
 		m.lyricsSongID = ""
 		m.lyricsLoading = false
-		m.prefetchedLyrics = nil
-		m.prefetchOrder = nil
 
 		cmds = append(cmds, tea.SetWindowTitle("SubTUI"))
 		return m, tea.Batch(cmds...)
@@ -361,17 +359,11 @@ func (m model) handleStatus(msg statusMsg) (tea.Model, tea.Cmd) {
 
 		// Lyrics Update/reset
 		if m.lyricsSongID != currentSong.ID {
+			m.songLyrics = nil
 			m.songLinesOffset = 0
 			m.lyricsSongID = currentSong.ID
-
-			if prefetched, ok := m.takePrefetchedLyrics(currentSong.ID); ok {
-				m.songLyrics = prefetched
-				m.lyricsLoading = false
-			} else {
-				m.songLyrics = nil
-				m.lyricsLoading = true
-				cmds = append(cmds, getLyricsCmd(currentSong.ID))
-			}
+			m.lyricsLoading = true
+			cmds = append(cmds, getLyricsCmd(currentSong.ID))
 		}
 
 		// Warm the caches for the next track while this one plays.
@@ -555,15 +547,6 @@ func (m model) handleLyrics(msg getLyricsMsg) (tea.Model, tea.Cmd) {
 
 	m.songLyrics = msg.result
 	m.lyricsLoading = false
-	return m, nil
-}
-
-func (m model) handleLyricsPrefetched(msg lyricsPrefetchedMsg) (tea.Model, tea.Cmd) {
-	if msg.id == "" || msg.id == m.lyricsSongID {
-		return m, nil
-	}
-
-	m.storePrefetchedLyrics(msg.id, msg.result)
 	return m, nil
 }
 
