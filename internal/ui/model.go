@@ -107,6 +107,9 @@ type model struct {
 	// Lyrics
 	songLyrics      []api.StructuredLyrics
 	songLinesOffset int
+
+	// Audio stream statistics of the current track
+	bitrateStats player.BitrateTracker
 }
 
 type HelpModel struct {
