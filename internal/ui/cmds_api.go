@@ -290,3 +290,34 @@ func getLyricsCmd(ID string) tea.Cmd {
 		return getLyricsMsg{id: ID, result: result}
 	}
 }
+
+// prefetchLyricsCmd fetches lyrics ahead of time for a track that is queued
+// next. Nothing is displayed; the result is kept until that track starts.
+func prefetchLyricsCmd(ID string) tea.Cmd {
+	return func() tea.Msg {
+		if ID == "" {
+			return nil
+		}
+
+		result, err := api.SubsonicGetLyrics(ID)
+		if err != nil {
+			return nil
+		}
+
+		return lyricsPrefetchedMsg{id: ID, result: result}
+	}
+}
+
+// prefetchCoverArtCmd downloads the artwork of the next track into the cache
+// without touching what is on screen.
+func prefetchCoverArtCmd(coverArtID string) tea.Cmd {
+	return func() tea.Msg {
+		if coverArtID == "" {
+			return nil
+		}
+
+		_, _ = getCoverArtCache().Get(coverArtID)
+
+		return nil
+	}
+}
