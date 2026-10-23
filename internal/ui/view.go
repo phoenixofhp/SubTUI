@@ -1688,7 +1688,7 @@ func audioFormatInfo(status player.PlayerStatus, bitrate player.BitrateSummary, 
 	}
 	if bitrate.Known {
 		prefix := ""
-		if bitrate.VBR {
+		if bitrate.VBR || isVariableBitrateCodec(status.Codec) {
 			prefix = "~"
 		}
 		parts = append(parts, fmt.Sprintf("%s%d kbps", prefix, bitrate.Kbps))
@@ -1705,6 +1705,21 @@ func audioFormatInfo(status player.PlayerStatus, bitrate player.BitrateSummary, 
 	}
 
 	return LimitString(strings.Join(parts, " · "), maxWidth)
+}
+
+// isVariableBitrateCodec reports codecs whose bitrate varies by design, so the
+// value is an average even when mpv reports a steady number.
+func isVariableBitrateCodec(codec string) bool {
+	name := strings.TrimSpace(codec)
+	name = strings.TrimSuffix(name, "float")
+	name = strings.TrimSuffix(name, "_fixed")
+
+	switch name {
+	case "flac", "alac", "wavpack", "ape", "tta", "truehd", "mlp":
+		return true
+	}
+
+	return strings.HasPrefix(name, "pcm_") || strings.HasPrefix(name, "dsd_")
 }
 
 // Helper: Turn the decoder name reported by mpv into something short and readable.
