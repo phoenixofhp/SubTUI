@@ -70,7 +70,6 @@ func TestPrefetchNextTrackCmd(t *testing.T) {
 		t.Fatal("enabled lyrics cache did not schedule a prefetch")
 	}
 }
-
 func TestSongChangeLoadsLyrics(t *testing.T) {
 	m := queueModel(LoopNone)
 	m.lastPlayedSongPath = "stream?id=A"

@@ -420,6 +420,9 @@ func (m model) handleStatus(msg statusMsg) (tea.Model, tea.Cmd) {
 		// Warm the caches for the next track while this one plays.
 		cmds = append(cmds, m.prefetchNextTrackCmd())
 
+		// Warm the caches for the next track while this one plays.
+		cmds = append(cmds, m.prefetchNextTrackCmd())
+
 		windowTitle := fmt.Sprintf("%s - %s", metadata.Title, metadata.Artist)
 		cmds = append(cmds, tea.SetWindowTitle(windowTitle)) // Update windows title
 		cmds = append(cmds, m.savePlayQueue())               // Server queue update
