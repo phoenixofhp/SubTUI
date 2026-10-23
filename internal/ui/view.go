@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
+	"github.com/MattiaPun/SubTUI/v2/internal/player"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/mosaic"
 	zone "github.com/lrstanley/bubblezone"
@@ -905,6 +906,7 @@ func mediaPlayerSideSongContent(m model, width int, height int) string {
 	year := fmt.Sprintf(" %s     : %d", highlightStyle.Bold(true).Render("Year"), song.Year)
 	genre := fmt.Sprintf(" %s    : %s", highlightStyle.Bold(true).Render("Genre"), LimitString(song.Genre, width-12))
 	plays := fmt.Sprintf(" %s    : %d", highlightStyle.Bold(true).Render("Plays"), song.PlayCount)
+	format := fmt.Sprintf(" %s   : %s", highlightStyle.Bold(true).Render("Format"), audioFormatInfo(m.playerStatus, m.bitrateStats.Summary(), width-12))
 
 	if song.Rating == 0 {
 		rating = fmt.Sprintf(" %s   : %s", highlightStyle.Bold(true).Render("Rating"), LimitString("No rating", width-12))
@@ -930,7 +932,7 @@ func mediaPlayerSideSongContent(m model, width int, height int) string {
 		title,
 		album,
 		artist,
-		"", // Padding
+		format,
 		disc,
 		track,
 		year,
@@ -1673,6 +1675,82 @@ func generateStar(m model, ID string) string {
 	}
 
 	return "  "
+}
+
+// Helper: Describe the audio stream mpv is currently decoding. The bitrate is
+// only shown once enough samples were collected, and marked with a tilde when
+// the stream uses a variable bitrate.
+func audioFormatInfo(status player.PlayerStatus, bitrate player.BitrateSummary, maxWidth int) string {
+	var parts []string
+
+	if codec := displayCodec(status.Codec); codec != "" {
+		parts = append(parts, codec)
+	}
+	if bitrate.Known {
+		prefix := ""
+		if bitrate.VBR || isVariableBitrateCodec(status.Codec) {
+			prefix = "~"
+		}
+		parts = append(parts, fmt.Sprintf("%s%d kbps", prefix, bitrate.Kbps))
+	}
+	if status.SampleRate > 0 {
+		parts = append(parts, formatSampleRate(status.SampleRate))
+	}
+	if status.Channels > 0 {
+		parts = append(parts, fmt.Sprintf("%dch", status.Channels))
+	}
+
+	if len(parts) == 0 {
+		return "/"
+	}
+
+	return LimitString(strings.Join(parts, " · "), maxWidth)
+}
+
+// isVariableBitrateCodec reports codecs whose bitrate varies by design, so the
+// value is an average even when mpv reports a steady number.
+func isVariableBitrateCodec(codec string) bool {
+	name := strings.TrimSpace(codec)
+	name = strings.TrimSuffix(name, "float")
+	name = strings.TrimSuffix(name, "_fixed")
+
+	switch name {
+	case "flac", "alac", "wavpack", "ape", "tta", "truehd", "mlp":
+		return true
+	}
+
+	return strings.HasPrefix(name, "pcm_") || strings.HasPrefix(name, "dsd_")
+}
+
+// Helper: Turn the decoder name reported by mpv into something short and readable.
+func displayCodec(codec string) string {
+	name := strings.TrimSpace(codec)
+	if name == "" || name == "<nil>" {
+		return ""
+	}
+
+	// mpv reports float decoding variants for some codecs (mp3float, aac_fixed).
+	name = strings.TrimSuffix(name, "float")
+	name = strings.TrimSuffix(name, "_fixed")
+
+	switch {
+	case strings.HasPrefix(name, "pcm_"):
+		return "PCM"
+	case strings.HasPrefix(name, "dsd_"):
+		return "DSD"
+	}
+
+	return strings.ToUpper(name)
+}
+
+// Helper: Format a sample rate in Hz as kHz.
+func formatSampleRate(hz int) string {
+	khz := float64(hz) / 1000
+	if khz == math.Trunc(khz) {
+		return fmt.Sprintf("%.0f kHz", khz)
+	}
+
+	return fmt.Sprintf("%.1f kHz", khz)
 }
 
 // Helper: Cover art size in the main view footer
