@@ -906,7 +906,7 @@ func mediaPlayerSideSongContent(m model, width int, height int) string {
 	year := fmt.Sprintf(" %s     : %d", highlightStyle.Bold(true).Render("Year"), song.Year)
 	genre := fmt.Sprintf(" %s    : %s", highlightStyle.Bold(true).Render("Genre"), LimitString(song.Genre, width-12))
 	plays := fmt.Sprintf(" %s    : %d", highlightStyle.Bold(true).Render("Plays"), song.PlayCount)
-	format := fmt.Sprintf(" %s   : %s", highlightStyle.Bold(true).Render("Format"), audioFormatInfo(m.playerStatus, m.bitrateStats.Summary(), width-12))
+	format := fmt.Sprintf(" %s   : %s", highlightStyle.Bold(true).Render("Format"), audioFormatInfo(m.audioInfo, m.bitrateStats.Summary(), width-12))
 
 	if song.Rating == 0 {
 		rating = fmt.Sprintf(" %s   : %s", highlightStyle.Bold(true).Render("Rating"), LimitString("No rating", width-12))
@@ -1677,27 +1677,81 @@ func generateStar(m model, ID string) string {
 	return "  "
 }
 
+// Helper: Cover art size in the main view footer
+const (
+	footerCoverArtWidth  = 8
+	footerCoverArtHeight = 4
+)
+
+// Helper: Render the cover art as a pixelated mosaic that fills as much of the
+// given terminal cell box as possible, preserving the image aspect ratio.
+func renderCoverArt(img image.Image, maxWidth int, maxHeight int) string {
+	if img == nil || maxWidth < 1 || maxHeight < 1 {
+		return ""
+	}
+
+	width, height := coverArtCellSize(img, maxWidth, maxHeight)
+
+	// Mosaic renders one terminal cell per 2x2 source pixels, so sizes are
+	// given in pixels rather than cells. It also terminates every row with a
+	// newline; drop the trailing one so the art has no blank bottom row.
+	coverMosaic := mosaic.New().Width(width * 2).Height(height * 2)
+	return strings.TrimSuffix(coverMosaic.Render(img), "\n")
+}
+
+// Helper: Largest terminal cell box (columns, rows) fitting into maxWidth x
+// maxHeight while keeping the aspect ratio of the source image.
+func coverArtCellSize(img image.Image, maxWidth int, maxHeight int) (int, int) {
+	if maxWidth < 1 {
+		maxWidth = 1
+	}
+	if maxHeight < 1 {
+		maxHeight = 1
+	}
+
+	bounds := img.Bounds()
+	srcWidth, srcHeight := bounds.Dx(), bounds.Dy()
+	if srcWidth <= 0 || srcHeight <= 0 {
+		return maxWidth, maxHeight
+	}
+
+	// Terminal cells are roughly twice as tall as wide, so one output cell
+	// covers two source pixels in both directions.
+	width := maxWidth
+	height := int(math.Round(float64(width) * float64(srcHeight) / float64(srcWidth) / 2))
+
+	if height > maxHeight {
+		height = maxHeight
+		width = int(math.Round(float64(height) * 2 * float64(srcWidth) / float64(srcHeight)))
+	}
+
+	width = max(1, min(width, maxWidth))
+	height = max(1, min(height, maxHeight))
+
+	return width, height
+}
+
 // Helper: Describe the audio stream mpv is currently decoding. The bitrate is
 // only shown once enough samples were collected, and marked with a tilde when
 // the stream uses a variable bitrate.
-func audioFormatInfo(status player.PlayerStatus, bitrate player.BitrateSummary, maxWidth int) string {
+func audioFormatInfo(info player.AudioInfo, bitrate player.BitrateSummary, maxWidth int) string {
 	var parts []string
 
-	if codec := displayCodec(status.Codec); codec != "" {
+	if codec := displayCodec(info.Codec); codec != "" {
 		parts = append(parts, codec)
 	}
 	if bitrate.Known {
 		prefix := ""
-		if bitrate.VBR || isVariableBitrateCodec(status.Codec) {
+		if bitrate.VBR || isVariableBitrateCodec(info.Codec) {
 			prefix = "~"
 		}
 		parts = append(parts, fmt.Sprintf("%s%d kbps", prefix, bitrate.Kbps))
 	}
-	if status.SampleRate > 0 {
-		parts = append(parts, formatSampleRate(status.SampleRate))
+	if info.SampleRate > 0 {
+		parts = append(parts, formatSampleRate(info.SampleRate))
 	}
-	if status.Channels > 0 {
-		parts = append(parts, fmt.Sprintf("%dch", status.Channels))
+	if info.Channels > 0 {
+		parts = append(parts, fmt.Sprintf("%dch", info.Channels))
 	}
 
 	if len(parts) == 0 {
@@ -1751,58 +1805,4 @@ func formatSampleRate(hz int) string {
 	}
 
 	return fmt.Sprintf("%.1f kHz", khz)
-}
-
-// Helper: Cover art size in the main view footer
-const (
-	footerCoverArtWidth  = 8
-	footerCoverArtHeight = 4
-)
-
-// Helper: Render the cover art as a pixelated mosaic that fills as much of the
-// given terminal cell box as possible, preserving the image aspect ratio.
-func renderCoverArt(img image.Image, maxWidth int, maxHeight int) string {
-	if img == nil || maxWidth < 1 || maxHeight < 1 {
-		return ""
-	}
-
-	width, height := coverArtCellSize(img, maxWidth, maxHeight)
-
-	// Mosaic renders one terminal cell per 2x2 source pixels, so sizes are
-	// given in pixels rather than cells. It also terminates every row with a
-	// newline; drop the trailing one so the art has no blank bottom row.
-	coverMosaic := mosaic.New().Width(width * 2).Height(height * 2)
-	return strings.TrimSuffix(coverMosaic.Render(img), "\n")
-}
-
-// Helper: Largest terminal cell box (columns, rows) fitting into maxWidth x
-// maxHeight while keeping the aspect ratio of the source image.
-func coverArtCellSize(img image.Image, maxWidth int, maxHeight int) (int, int) {
-	if maxWidth < 1 {
-		maxWidth = 1
-	}
-	if maxHeight < 1 {
-		maxHeight = 1
-	}
-
-	bounds := img.Bounds()
-	srcWidth, srcHeight := bounds.Dx(), bounds.Dy()
-	if srcWidth <= 0 || srcHeight <= 0 {
-		return maxWidth, maxHeight
-	}
-
-	// Terminal cells are roughly twice as tall as wide, so one output cell
-	// covers two source pixels in both directions.
-	width := maxWidth
-	height := int(math.Round(float64(width) * float64(srcHeight) / float64(srcWidth) / 2))
-
-	if height > maxHeight {
-		height = maxHeight
-		width = int(math.Round(float64(height) * 2 * float64(srcWidth) / float64(srcHeight)))
-	}
-
-	width = max(1, min(width, maxWidth))
-	height = max(1, min(height, maxHeight))
-
-	return width, height
 }
