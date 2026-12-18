@@ -52,7 +52,7 @@ max_rating = 0 # Exclude songs with a rating less than or equal to this number (
   [columns.albums]
   name = true
   artist = true
-  song_count = false
+  song_count = true
   year = false
   genre = false
   rating = true

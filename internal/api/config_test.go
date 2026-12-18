@@ -82,3 +82,14 @@ max_size_mb = 4
 		t.Errorf("lyrics max size = %d MiB, want 4", lyricsCache.MaxSizeMB)
 	}
 }
+
+func TestDefaultConfigShowsAlbumSongCount(t *testing.T) {
+	var config Config
+	if err := toml.Unmarshal(defaultConfig, &config); err != nil {
+		t.Fatalf("decode default config: %v", err)
+	}
+
+	if !config.Columns.Albums.ShowSongcount {
+		t.Error("album song count column is disabled by default")
+	}
+}
