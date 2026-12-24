@@ -4,6 +4,7 @@ gapless_playback = 'yes' # Options:  'yes', 'no', 'weak' https://mpv.io/manual/s
 desktop_notifications = true
 discord_rich_presence = true
 mouse_support         = false
+keyboard_layout       = 'auto' # Keybind layout translation: 'auto', 'off', or a layout code (ru, uk, by, kk, ky, bg, mk, sr, el, he, ar, fa, hy, ka, th, hi)
 default_volume = -1  # 0-100 for a preset initial volume, -1 to disable
 
 [theme]

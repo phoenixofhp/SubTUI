@@ -14,7 +14,7 @@ import (
 )
 
 func (m model) handlesKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	key := msg.String()
+	key := normalizeKey(msg.String())
 
 	if keyMatches(key, api.AppConfig.Keybinds.Global.HardQuit) {
 		return hardQuit(m)
@@ -282,8 +282,9 @@ func (m model) handlesKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func keyMatches(key string, bindings []string) bool {
+	key = normalizeKey(key)
 	for _, k := range bindings {
-		if k == key {
+		if normalizeKey(k) == key {
 			return true
 		}
 	}
@@ -1585,7 +1586,7 @@ func (m *model) updateLoginInputs(msg tea.Msg) tea.Cmd {
 }
 
 func login(m model, msg tea.KeyMsg) (model, tea.Cmd) {
-	key := msg.String()
+	key := normalizeKey(msg.String())
 	switch key {
 	case "enter":
 		m.loading = true
@@ -1738,7 +1739,7 @@ func login(m model, msg tea.KeyMsg) (model, tea.Cmd) {
 }
 
 func playerMenu(m model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	key := msg.String()
+	key := normalizeKey(msg.String())
 
 	// Toggle help overlay
 	if keyMatches(key, api.AppConfig.Keybinds.Global.Help) {
