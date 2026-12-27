@@ -408,6 +408,19 @@ func typeInput(m model, msg tea.Msg) (model, tea.Cmd) {
 	return m, tea.Batch(cmd, m.scheduleLiveSearch(previous))
 }
 
+// handlePaste routes a bracketed paste to whichever text field is being
+// edited. textinput itself inserts the pasted content (and keeps the
+// CharLimit), so pasting a long URL or query behaves like typing it.
+func (m model) handlePaste(msg tea.PasteMsg) (tea.Model, tea.Cmd) {
+	if m.viewMode == viewLogin {
+		return m, m.updateLoginInputs(msg)
+	}
+	if m.focus == focusSearch {
+		return typeInput(m, msg)
+	}
+	return m, nil
+}
+
 // scheduleLiveSearch queues a debounced search when the query changed. Every
 // keystroke bumps the sequence number, so only the timer of the latest query
 // actually runs a search.

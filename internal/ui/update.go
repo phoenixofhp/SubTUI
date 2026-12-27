@@ -16,6 +16,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		return m.handlesKeys(msg)
 
+	case tea.PasteMsg:
+		return m.handlePaste(msg)
+
 	case tea.MouseReleaseMsg:
 		return m.handleMouse(msg)
 

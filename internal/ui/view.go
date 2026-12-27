@@ -76,6 +76,16 @@ func (m model) View() tea.View {
 		ReportAssociatedText:       true,
 	}
 	v.Images = images
+	// Report the program status (OSC 7501) so the terminal tab shows
+	// whether SubTUI is working or idle. Detection is optional, so this
+	// is safe to set unconditionally.
+	v.ProgramStatus = &tea.ProgramStatus{
+		App:   "SubTUI",
+		State: tea.ProgramStateIdle,
+	}
+	if m.loading {
+		v.ProgramStatus.State = tea.ProgramStateWorking
+	}
 	if m.playerStatus.Duration > 0 && m.playerStatus.Title != "<nil>" {
 		percent := int(100 * m.playerStatus.Current / m.playerStatus.Duration)
 		v.ProgressBar = tea.NewProgressBar(tea.ProgressBarDefault, percent)

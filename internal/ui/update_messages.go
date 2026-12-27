@@ -32,6 +32,39 @@ func (m model) handleWindowResize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 	m.width = msg.Width
 	m.height = msg.Height
 
+	// The search input must leave room for "Search: " and the filter
+	// controls, otherwise the header wraps onto two lines on narrow
+	// terminals. Cap at the character limit so very wide terminals do
+	// not over-allocate.
+	m.textInput.SetWidth(max(10, min(156, m.width-24)))
+
+	// A smaller window must not strand the cursor past the end of the
+	// list or leave mainOffset past the last page.
+	if listLen := _getMainListLength(m); listLen == 0 {
+		m.cursorMain, m.mainOffset = 0, 0
+	} else {
+		visibleRows := _getMainVisibleRows(m)
+		m.cursorMain = min(m.cursorMain, listLen-1)
+		m.mainOffset = min(m.mainOffset, max(0, listLen-visibleRows))
+		if m.cursorMain < m.mainOffset {
+			m.mainOffset = m.cursorMain
+		} else if m.cursorMain >= m.mainOffset+visibleRows {
+			m.mainOffset = m.cursorMain - visibleRows + 1
+		}
+	}
+
+	if sideLen, sideRows := _getSideLenAndRows(m); sideLen == 0 {
+		m.cursorSide, m.sideOffset = 0, 0
+	} else {
+		m.cursorSide = min(m.cursorSide, sideLen-1)
+		m.sideOffset = min(m.sideOffset, max(0, sideLen-sideRows))
+		if m.cursorSide < m.sideOffset {
+			m.sideOffset = m.cursorSide
+		} else if m.cursorSide >= m.sideOffset+sideRows {
+			m.sideOffset = m.cursorSide - sideRows + 1
+		}
+	}
+
 	return m, nil
 }
 

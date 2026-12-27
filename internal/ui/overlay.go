@@ -28,8 +28,22 @@ func compositeCentered(fg, bg string) string {
 	fgWidth, fgHeight := lipgloss.Size(fg)
 	bgWidth, bgHeight := lipgloss.Size(bg)
 
-	if fgWidth >= bgWidth && fgHeight >= bgHeight {
-		return fg
+	if fgWidth > bgWidth || fgHeight > bgHeight {
+		// The foreground is bigger than the terminal: clip it to the
+		// background size instead of returning a view larger than the
+		// screen, which the renderer would cut off unpredictably.
+		lines := strings.Split(strings.ReplaceAll(fg, "\r\n", "\n"), "\n")
+		for i := range lines {
+			lines[i] = ansi.Truncate(lines[i], bgWidth, "")
+			if w := ansi.StringWidth(lines[i]); w < bgWidth {
+				lines[i] += strings.Repeat(" ", bgWidth-w)
+			}
+		}
+		lines = lines[:min(len(lines), bgHeight)]
+		for len(lines) < bgHeight {
+			lines = append(lines, strings.Repeat(" ", bgWidth))
+		}
+		return strings.Join(lines, "\n")
 	}
 
 	x := lipgloss.Width(bg)/2 - lipgloss.Width(fg)/2
