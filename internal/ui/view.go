@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/mosaic"
 	zone "github.com/lrstanley/bubblezone/v2"
 	"github.com/mattn/go-runewidth"
@@ -247,15 +248,25 @@ func loginView(m model) string {
 		loginInputs,
 	)
 
+	// The box is sized by the longest line (the help footer, ~57
+	// columns). On a narrower terminal split the help line and cap
+	// the inner width (box total minus padding 8 and border 2) so
+	// the Place below does not return a view wider than the screen.
+	helpLine := "[TAB] Next Field   [Ctrl+t] Change Auth   [ENTER] Login"
+	if m.width < 65 {
+		helpLine = "[TAB] Next Field   [Ctrl+t] Change Auth\n[ENTER] Login"
+	}
 	content := lipgloss.JoinVertical(lipgloss.Center,
 		loginHeaderStyle.Render("Welcome to SubTUI"),
 		"", // Spacer
 		form,
 		"", // Spacer
 		errorDisplay,
-		loginHelpStyle.Render("[TAB] Next Field   [Ctrl+t] Change Auth   [ENTER] Login"),
+		loginHelpStyle.Render(helpLine),
 	)
-
+	if m.width < 65 {
+		content = lipgloss.NewStyle().MaxWidth(max(1, m.width-10)).Render(content)
+	}
 	return lipgloss.Place(
 		m.width,
 		m.height,
@@ -1439,13 +1450,35 @@ func viewToSmallContent(m model) string {
 		Align(lipgloss.Center).
 		Render("Viewport too small")
 
-	return lipgloss.Place(
+	// lipgloss.Place pads but never shrinks: on a terminal smaller
+	// than the 22x3 box it would return a view wider than the screen.
+	return cropToSize(lipgloss.Place(
 		m.width,
 		m.height,
 		lipgloss.Center,
 		lipgloss.Center,
 		content,
-	)
+	), m.width, m.height)
+}
+
+// cropToSize truncates every line to w columns and keeps the first h
+// lines, padding with blank lines so the result is exactly h lines
+// wide at most w columns. Non-positive sizes yield an empty string.
+func cropToSize(s string, w, h int) string {
+	if w <= 0 || h <= 0 {
+		return ""
+	}
+	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	for i := range lines {
+		lines[i] = ansi.Truncate(lines[i], w, "")
+	}
+	if len(lines) > h {
+		lines = lines[:h]
+	}
+	for len(lines) < h {
+		lines = append(lines, strings.Repeat(" ", w))
+	}
+	return strings.Join(lines, "\n")
 }
 
 // Helper: Cut of strings at a specified width

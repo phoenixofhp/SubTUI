@@ -48,6 +48,16 @@ func TestNextSong(t *testing.T) {
 }
 
 func TestPrefetchNextTrackCmd(t *testing.T) {
+	// Isolate from other tests that load the default config (which
+	// enables both caches): this test needs both caches disabled.
+	oldCover, oldLyrics := api.AppConfig.Cache.CoverArt.Enabled, api.AppConfig.Cache.Lyrics.Enabled
+	api.AppConfig.Cache.CoverArt.Enabled = false
+	api.AppConfig.Cache.Lyrics.Enabled = false
+	t.Cleanup(func() {
+		api.AppConfig.Cache.CoverArt.Enabled = oldCover
+		api.AppConfig.Cache.Lyrics.Enabled = oldLyrics
+	})
+
 	if cmd := (model{}).prefetchNextTrackCmd(); cmd != nil {
 		t.Fatal("empty queue scheduled a prefetch")
 	}

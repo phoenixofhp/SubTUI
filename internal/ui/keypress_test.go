@@ -73,7 +73,6 @@ func TestHandlesKeysHardQuitPhysical(t *testing.T) {
 
 func TestViewRequestsKeyboardEnhancements(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 
 	m := InitialModel(false)
 	m.width = 100

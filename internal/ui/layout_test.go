@@ -13,7 +13,6 @@ import (
 
 func TestBaseViewFillsTerminal(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 	InitStyles()
 
 	for _, tc := range []struct{ w, h int }{
@@ -32,7 +31,6 @@ func TestBaseViewFillsTerminal(t *testing.T) {
 
 func TestMediaPlayerFillsTerminal(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 	InitStyles()
 
 	m := model{
@@ -64,7 +62,6 @@ func TestParseThemeColorKeepsRGBOf8DigitHex(t *testing.T) {
 
 func TestViewFillsTerminalAfterResize(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 	InitStyles()
 	api.AppServerConfig.Server.URL = "http://example.com"
 	t.Cleanup(func() { api.AppServerConfig.Server.URL = "" })
@@ -101,7 +98,6 @@ func TestViewFillsTerminalAfterResize(t *testing.T) {
 
 func TestHandleWindowResizeClampsCursor(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 	InitStyles()
 
 	m := InitialModel(false)
@@ -123,7 +119,6 @@ func TestHandleWindowResizeClampsCursor(t *testing.T) {
 
 func TestPasteIntoSearch(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 	InitStyles()
 	api.AppServerConfig.Server.URL = "http://example.com"
 	t.Cleanup(func() { api.AppServerConfig.Server.URL = "" })
@@ -141,7 +136,6 @@ func TestPasteIntoSearch(t *testing.T) {
 
 func TestProgramStatusReflectsLoading(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 	InitStyles()
 
 	m := InitialModel(false)

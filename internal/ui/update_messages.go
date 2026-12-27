@@ -32,11 +32,29 @@ func (m model) handleWindowResize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 	m.width = msg.Width
 	m.height = msg.Height
 
-	// The search input must leave room for "Search: " and the filter
-	// controls, otherwise the header wraps onto two lines on narrow
-	// terminals. Cap at the character limit so very wide terminals do
-	// not over-allocate.
-	m.textInput.SetWidth(max(10, min(156, m.width-24)))
+	// The search input must leave room for "Search: " (8) and the filter
+	// controls, otherwise the header wraps onto two lines. The prompt
+	// plus the input's +1 display width add 3 more, and the
+	// "[Read-Only]" marker widens the right side by 13. Cap at the
+	// character limit so very wide terminals do not over-allocate.
+	filterName := 5 // "Songs"
+	switch m.filterMode {
+	case filterAlbums, filterArtist:
+		filterName = 6
+	}
+	rightWidth := 4 + filterName // "< Songs >"
+	if m.readOnly {
+		rightWidth += 13 // "[Read-Only]  "
+	}
+	m.textInput.SetWidth(max(10, min(156, m.width-14-rightWidth)))
+
+	// Login fields are fixed 30 wide in InitialModel; on narrow
+	// terminals the box would overflow the screen.
+	if m.viewMode == viewLogin {
+		for i := range m.loginInputs {
+			m.loginInputs[i].SetWidth(max(10, min(30, m.width-21)))
+		}
+	}
 
 	// A smaller window must not strand the cursor past the end of the
 	// list or leave mainOffset past the last page.
@@ -63,6 +81,14 @@ func (m model) handleWindowResize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 		} else if m.cursorSide >= m.sideOffset+sideRows {
 			m.sideOffset = m.cursorSide - sideRows + 1
 		}
+	}
+
+	// Unsynced lyrics are scrolled with songLinesOffset; a smaller
+	// window must not leave the offset past the last visible line.
+	if len(m.songLyrics) > 0 && len(m.songLyrics[0].Lines) > 0 && !m.songLyrics[0].Synced {
+		visibleLyrics := max(1, m.height-7)
+		m.songLinesOffset = min(m.songLinesOffset, max(0, len(m.songLyrics[0].Lines)-visibleLyrics))
+		m.songLinesOffset = max(0, m.songLinesOffset)
 	}
 
 	return m, nil

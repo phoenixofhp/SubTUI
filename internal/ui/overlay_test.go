@@ -42,7 +42,6 @@ func TestCompositeCenteredSingleLineAndEmpty(t *testing.T) {
 
 func TestViewDeclaresAltScreenAndTitle(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 
 	m := InitialModel(false)
 	m.width = 100
@@ -62,7 +61,6 @@ func TestViewDeclaresAltScreenAndTitle(t *testing.T) {
 
 func TestViewProgressBar(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 
 	m := InitialModel(false)
 	m.width = 100
@@ -83,7 +81,6 @@ func TestViewProgressBar(t *testing.T) {
 
 func TestViewEnablesMouseWhenConfigured(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 
 	api.AppConfig.App.MouseSupport = true
 	t.Cleanup(func() { api.AppConfig.App.MouseSupport = false })

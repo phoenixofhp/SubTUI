@@ -10,7 +10,6 @@ import (
 
 func TestReadOnlyModeGuardsAndUI(t *testing.T) {
 	zone.NewGlobal()
-	defer zone.Close()
 
 	m := InitialModel(true)
 	m.width = 100
