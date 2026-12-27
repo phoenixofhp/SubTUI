@@ -656,7 +656,7 @@ func footerContent(m model) (string, *tea.Image) {
 			img := nativeCoverArtImage(m.coverArt, 3, 2, footerCoverArtWidth, footerCoverArtHeight)
 			return "\n" + content, &img
 		}
-		albumArt := renderCoverArt(m.coverArt, footerCoverArtWidth, footerCoverArtHeight)
+		albumArt := m.renderCoverArt(m.coverArt, footerCoverArtWidth, footerCoverArtHeight)
 		content = lipgloss.JoinHorizontal(lipgloss.Left, "  ", albumArt, "  ", infoText)
 	} else {
 		infoText := footerInformation(m, m.width-6)
@@ -929,25 +929,26 @@ func mediaPlayerSideContent(m model, width int, height int) (string, []tea.Image
 		}
 
 		if m.useNativeCoverArt() {
+			// Give the native image the whole pane: Bubble Tea fits it into
+			// the box using the real cell size it learned from
+			// ImageSupportMsg, so shrinking the box to an assumed 2:1 cell
+			// only wastes displayable pixels on other cell shapes.
 			// width/coverArtHeight are content sizes (borders excluded),
 			// matching the bordered Render below after the +2 total.
-			artWidth, artHeight := coverArtCellSize(m.coverArt, width, coverArtHeight)
-			artX := 1 + max(0, (width-artWidth)/2)
-			artY := paneTop + 1 + max(0, (coverArtHeight-artHeight)/2)
-			images = append(images, nativeCoverArtImage(m.coverArt, artX, artY, artWidth, artHeight))
+			images = append(images, nativeCoverArtImage(m.coverArt, 1, paneTop+1, width, coverArtHeight))
 			sections = append(sections, borderStyle.
 				Width(width+2).
 				Height(coverArtHeight+2).
 				Align(lipgloss.Center).
 				AlignVertical(lipgloss.Center).
-				Render(coverArtPlaceholder(artWidth, artHeight)))
+				Render(coverArtPlaceholder(width, coverArtHeight)))
 		} else {
 			sections = append(sections, borderStyle.
 				Width(width+2).
 				Height(coverArtHeight+2).
 				Align(lipgloss.Center).
 				AlignVertical(lipgloss.Center).
-				Render(renderCoverArt(m.coverArt, width, coverArtHeight)))
+				Render(m.renderCoverArt(m.coverArt, width, coverArtHeight)))
 		}
 	}
 
@@ -1783,15 +1784,26 @@ func nativeCoverArtImage(img image.Image, x, y, width, height int) tea.Image {
 	}
 }
 
+// cellPixelSize returns the terminal cell size in pixels reported by
+// Bubble Tea (ImageSupportMsg). Before the terminal answers, or when it
+// does not report a size, the 10x20 default Bubble Tea assumes is used.
+func (m model) cellPixelSize() (int, int) {
+	if m.imageSupport.CellWidth > 0 && m.imageSupport.CellHeight > 0 {
+		return m.imageSupport.CellWidth, m.imageSupport.CellHeight
+	}
+	return 10, 20
+}
+
 // Helper: Render the cover art as a pixelated mosaic that fills as much of the
 // given terminal cell box as possible, preserving the image aspect ratio.
 // Used only as a fallback when the terminal cannot draw real images.
-func renderCoverArt(img image.Image, maxWidth int, maxHeight int) string {
+func (m model) renderCoverArt(img image.Image, maxWidth int, maxHeight int) string {
 	if img == nil || maxWidth < 1 || maxHeight < 1 {
 		return ""
 	}
 
-	width, height := coverArtCellSize(img, maxWidth, maxHeight)
+	cellW, cellH := m.cellPixelSize()
+	width, height := coverArtCellSize(img, maxWidth, maxHeight, cellW, cellH)
 
 	// Mosaic renders one terminal cell per 2x2 source pixels, so sizes are
 	// given in pixels rather than cells. It also terminates every row with a
@@ -1801,13 +1813,18 @@ func renderCoverArt(img image.Image, maxWidth int, maxHeight int) string {
 }
 
 // Helper: Largest terminal cell box (columns, rows) fitting into maxWidth x
-// maxHeight while keeping the aspect ratio of the source image.
-func coverArtCellSize(img image.Image, maxWidth int, maxHeight int) (int, int) {
+// maxHeight while keeping the aspect ratio of the source image. The physical
+// shape of a cell (cellW x cellH pixels) matters: assuming a fixed 2:1 cell
+// would undersize the art on terminals whose cells are taller or shorter.
+func coverArtCellSize(img image.Image, maxWidth int, maxHeight int, cellW int, cellH int) (int, int) {
 	if maxWidth < 1 {
 		maxWidth = 1
 	}
 	if maxHeight < 1 {
 		maxHeight = 1
+	}
+	if cellW <= 0 || cellH <= 0 {
+		cellW, cellH = 10, 20
 	}
 
 	bounds := img.Bounds()
@@ -1816,14 +1833,13 @@ func coverArtCellSize(img image.Image, maxWidth int, maxHeight int) (int, int) {
 		return maxWidth, maxHeight
 	}
 
-	// Terminal cells are roughly twice as tall as wide, so one output cell
-	// covers two source pixels in both directions.
+	// Height that fits the source aspect at the full width, in rows.
 	width := maxWidth
-	height := int(math.Round(float64(width) * float64(srcHeight) / float64(srcWidth) / 2))
+	height := int(math.Round(float64(width) * float64(cellW) * float64(srcHeight) / (float64(srcWidth) * float64(cellH))))
 
 	if height > maxHeight {
 		height = maxHeight
-		width = int(math.Round(float64(height) * 2 * float64(srcWidth) / float64(srcHeight)))
+		width = int(math.Round(float64(height) * float64(cellH) * float64(srcWidth) / (float64(cellW) * float64(srcHeight))))
 	}
 
 	width = max(1, min(width, maxWidth))

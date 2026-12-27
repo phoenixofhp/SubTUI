@@ -31,18 +31,24 @@ func TestCoverArtCellSize(t *testing.T) {
 		name         string
 		img          image.Image
 		maxW, maxH   int
+		cellW, cellH int
 		wantW, wantH int
 	}{
-		{"square fits width", square, 10, 20, 10, 5},
-		{"square clipped by height", square, 60, 17, 34, 17},
-		{"wide fits width", wide, 60, 20, 60, 15},
-		{"tall clipped by height", tall, 60, 20, 20, 20},
-		{"tiny box", square, 1, 1, 1, 1},
+		{"square fits width", square, 10, 20, 10, 20, 10, 5},
+		{"square clipped by height", square, 60, 17, 10, 20, 34, 17},
+		{"wide fits width", wide, 60, 20, 10, 20, 60, 15},
+		{"tall clipped by height", tall, 60, 20, 10, 20, 20, 20},
+		{"tiny box", square, 1, 1, 10, 20, 1, 1},
+		// Taller cells (2.5:1) must shrink the box, not assume 2:1.
+		{"square with tall cells", square, 10, 20, 10, 25, 10, 4},
+		{"square clipped by tall cells", square, 62, 17, 12, 30, 43, 17},
+		// Only the cell aspect ratio matters, not its absolute size.
+		{"wide with smaller 2:1 cells", wide, 60, 20, 8, 16, 60, 15},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			w, h := coverArtCellSize(tc.img, tc.maxW, tc.maxH)
+			w, h := coverArtCellSize(tc.img, tc.maxW, tc.maxH, tc.cellW, tc.cellH)
 			if w != tc.wantW || h != tc.wantH {
 				t.Fatalf("got %dx%d, want %dx%d", w, h, tc.wantW, tc.wantH)
 			}
@@ -117,7 +123,7 @@ func TestCoverArtFillsMediaPlayerPane(t *testing.T) {
 	}
 
 	// availableWidth=156 -> side width=62; height=42 -> cover box content 17 rows
-	wantW, wantH := coverArtCellSize(m.coverArt, 62, 17)
+	wantW, wantH := coverArtCellSize(m.coverArt, 62, 17, 10, 20)
 	if runs != wantW || rows != wantH {
 		t.Fatalf("art block is %dx%d, want %dx%d", runs, rows, wantW, wantH)
 	}
@@ -155,12 +161,14 @@ func TestCoverArtNativeMediaPlayerPane(t *testing.T) {
 		t.Fatalf("expected one native image, got %d", len(images))
 	}
 	img := images[0]
-	wantW, wantH := coverArtCellSize(m.coverArt, 62, 17)
-	if img.Width != wantW || img.Height != wantH {
-		t.Fatalf("native image is %dx%d, want %dx%d", img.Width, img.Height, wantW, wantH)
+	// The native image takes the whole side pane (62x17 cells); Bubble Tea
+	// fits the picture inside it with the real cell size.
+	if img.Width != 62 || img.Height != 17 {
+		t.Fatalf("native image is %dx%d, want full pane 62x17", img.Width, img.Height)
 	}
-	if img.X != 1+(62-wantW)/2 || img.Y < 1 || img.Y+img.Height > m.height {
-		t.Fatalf("native image at (%d,%d), want centered in side pane", img.X, img.Y)
+	// paneTop = song pane (12+2) + queue pane (7+2) = 23, so Y = 24.
+	if img.X != 1 || img.Y != 24 || img.Y+img.Height > m.height {
+		t.Fatalf("native image at (%d,%d), want (1,24) in side pane", img.X, img.Y)
 	}
 	if img.Image != m.coverArt || img.Fit != tea.FitContain {
 		t.Fatal("native image must carry the cover art with FitContain")

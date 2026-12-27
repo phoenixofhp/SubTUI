@@ -26,9 +26,9 @@ import (
 )
 
 const (
-	// maxMemoryItems bounds the decoded images kept in memory. A 500x500 RGBA
-	// cover takes about 1 MiB, so this keeps the cache within a few dozen MiB.
-	maxMemoryItems = 32
+	// maxMemoryItems bounds the decoded images kept in memory. A 1024x1024
+	// RGBA cover takes about 4 MiB, so this keeps the cache within ~64 MiB.
+	maxMemoryItems = 16
 	// maxDiskBytes bounds the original artwork files written to disk.
 	maxDiskBytes = 256 << 20
 	fileExt      = ".img"

@@ -148,7 +148,9 @@ func toggleStarCmd(idsToStar []string, idsToUnstar []string) tea.Cmd {
 
 // coverArtSize is the artwork resolution requested from the server. It is
 // rendered at varying terminal sizes, so it is fetched large once and cached.
-const coverArtSize = 500
+// 1024 covers the widest pane a typical HiDPI terminal can show
+// (62 cells x ~16 px) without upscaling the source.
+const coverArtSize = 1024
 
 var (
 	coverCacheOnce sync.Once
