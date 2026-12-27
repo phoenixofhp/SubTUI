@@ -53,6 +53,10 @@ func (m model) Init() tea.Cmd {
 	// Ask how the terminal draws images so cover art can use the native
 	// renderer (Kitty/Sixel/iTerm2) instead of the mosaic fallback.
 	cmds = append(cmds, tea.RequestImageSupport)
+	// Ask for the terminal background colour. compat.HasDarkBackground is
+	// only probed at package init, before the terminal is in raw mode, so
+	// adaptive colours must be re-evaluated once the reply arrives.
+	cmds = append(cmds, tea.RequestBackgroundColor)
 
 	if m.viewMode == viewList {
 		cmds = append(cmds, attemptLoginCmd())

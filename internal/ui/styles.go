@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"image/color"
+	"strings"
+
 	"charm.land/lipgloss/v2"
 	"charm.land/lipgloss/v2/compat"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
@@ -32,17 +35,28 @@ var (
 	selectionStyle       lipgloss.Style
 )
 
+// parseThemeColor converts a config color string into a lipgloss color.
+// Lip Gloss v2's Color() only accepts #RGB and #RRGGBB; the config uses
+// #RRGGBBAA (e.g. '#6B6B6BFF'), which v2 silently turns into NoColor.
+// Drop the alpha byte so the RGB part survives, as termenv did in v1.
+func parseThemeColor(s string) color.Color {
+	if len(s) == 9 && strings.HasPrefix(s, "#") {
+		return lipgloss.Color(s[:7])
+	}
+	return lipgloss.Color(s)
+}
+
 func checkColors(colors []string) compat.AdaptiveColor {
 	if len(colors) == 0 {
 		return compat.AdaptiveColor{Light: lipgloss.NoColor{}, Dark: lipgloss.NoColor{}}
 	}
 
 	if len(colors) == 1 {
-		c := lipgloss.Color(colors[0])
+		c := parseThemeColor(colors[0])
 		return compat.AdaptiveColor{Light: c, Dark: c}
 	}
 
-	return compat.AdaptiveColor{Light: lipgloss.Color(colors[0]), Dark: lipgloss.Color(colors[1])}
+	return compat.AdaptiveColor{Light: parseThemeColor(colors[0]), Dark: parseThemeColor(colors[1])}
 }
 
 func InitStyles() {

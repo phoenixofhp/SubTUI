@@ -10,6 +10,7 @@ import (
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2/compat"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
 	"github.com/MattiaPun/SubTUI/v2/internal/integration"
 	"github.com/MattiaPun/SubTUI/v2/internal/player"
@@ -42,6 +43,13 @@ func (m model) handleImageSupport(msg tea.ImageSupportMsg) (tea.Model, tea.Cmd) 
 
 func (m model) handleKeyboardEnhancements(msg tea.KeyboardEnhancementsMsg) (tea.Model, tea.Cmd) {
 	m.keyboardEnhancements = msg
+	return m, nil
+}
+
+func (m model) handleBackgroundColor(msg tea.BackgroundColorMsg) (tea.Model, tea.Cmd) {
+	// Adaptive colors resolve Light/Dark through compat.HasDarkBackground
+	// at render time, so flipping the flag is enough — no style rebuild.
+	compat.HasDarkBackground = msg.IsDark()
 	return m, nil
 }
 

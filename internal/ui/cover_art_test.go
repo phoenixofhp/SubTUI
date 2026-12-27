@@ -155,11 +155,11 @@ func TestCoverArtNativeMediaPlayerPane(t *testing.T) {
 		t.Fatalf("expected one native image, got %d", len(images))
 	}
 	img := images[0]
-	wantW, wantH := coverArtCellSize(m.coverArt, 60, 17)
+	wantW, wantH := coverArtCellSize(m.coverArt, 62, 17)
 	if img.Width != wantW || img.Height != wantH {
 		t.Fatalf("native image is %dx%d, want %dx%d", img.Width, img.Height, wantW, wantH)
 	}
-	if img.X != 1+(60-wantW)/2 || img.Y < 1 || img.Y+img.Height > m.height {
+	if img.X != 1+(62-wantW)/2 || img.Y < 1 || img.Y+img.Height > m.height {
 		t.Fatalf("native image at (%d,%d), want centered in side pane", img.X, img.Y)
 	}
 	if img.Image != m.coverArt || img.Fit != tea.FitContain {

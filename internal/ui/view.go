@@ -118,9 +118,11 @@ func (m model) BaseView() (string, []tea.Image) {
 		headerBorder = activeBorderStyle
 	}
 
+	// Lip Gloss v2 Width/Height are the total block size, borders included
+	// (v1 counted the content only), so add 2 back for the border.
 	topView := headerBorder.
-		Width(m.width - 2).
-		Height(headerHeight).
+		Width(m.width).
+		Height(headerHeight + 2).
 		Render(searchbarContent(m))
 
 	// SIDEBAR
@@ -130,8 +132,8 @@ func (m model) BaseView() (string, []tea.Image) {
 	}
 
 	leftPane := sideBorder.
-		Width(sidebarWidth).
-		Height(mainHeight).
+		Width(sidebarWidth + 2).
+		Height(mainHeight + 2).
 		Render(sidebarContent(m, mainHeight, sidebarWidth))
 
 	// MAIN VIEW
@@ -152,8 +154,8 @@ func (m model) BaseView() (string, []tea.Image) {
 	}
 
 	rightPane := mainBorder.
-		Width(mainWidth).
-		Height(mainHeight).
+		Width(mainWidth + 2).
+		Height(mainHeight + 2).
 		Render(mainContent)
 
 	// Join sidebar and main view
@@ -169,8 +171,8 @@ func (m model) BaseView() (string, []tea.Image) {
 	// FOOTER
 	footerContentStr, footerImage := footerContent(m)
 	footerView := m.buildFooterBorder().
-		Width(m.width - 2).
-		Height(footerHeight).
+		Width(m.width).
+		Height(footerHeight + 2).
 		Render(footerContentStr)
 
 	var images []tea.Image
@@ -874,8 +876,8 @@ func mediaPlayerSideContent(m model, width int, height int) (string, []tea.Image
 
 	// Media Info
 	mediaPlayerSongContent = borderStyle.
-		Width(width).
-		Height(mediaInfoHeight).
+		Width(width + 2).
+		Height(mediaInfoHeight + 2).
 		Render(songContentStr)
 
 	remainingHeight := height - lipgloss.Height(mediaPlayerSongContent)
@@ -904,8 +906,8 @@ func mediaPlayerSideContent(m model, width int, height int) (string, []tea.Image
 		queueContentStr = lipgloss.NewStyle().MaxHeight(queueHeight).Render(queueContentStr)
 
 		mediaPlayerQueueContent = borderStyle.
-			Width(width).
-			Height(queueHeight).
+			Width(width + 2).
+			Height(queueHeight + 2).
 			Render(queueContentStr)
 
 		sections = append(sections, mediaPlayerQueueContent)
@@ -927,21 +929,22 @@ func mediaPlayerSideContent(m model, width int, height int) (string, []tea.Image
 		}
 
 		if m.useNativeCoverArt() {
-			artWidth, artHeight := coverArtCellSize(m.coverArt, width-2, coverArtHeight)
-			contentWidth := width - 2
-			artX := 1 + max(0, (contentWidth-artWidth)/2)
+			// width/coverArtHeight are content sizes (borders excluded),
+			// matching the bordered Render below after the +2 total.
+			artWidth, artHeight := coverArtCellSize(m.coverArt, width, coverArtHeight)
+			artX := 1 + max(0, (width-artWidth)/2)
 			artY := paneTop + 1 + max(0, (coverArtHeight-artHeight)/2)
 			images = append(images, nativeCoverArtImage(m.coverArt, artX, artY, artWidth, artHeight))
 			sections = append(sections, borderStyle.
-				Width(width).
-				Height(coverArtHeight).
+				Width(width+2).
+				Height(coverArtHeight+2).
 				Align(lipgloss.Center).
 				AlignVertical(lipgloss.Center).
 				Render(coverArtPlaceholder(artWidth, artHeight)))
 		} else {
 			sections = append(sections, borderStyle.
-				Width(width).
-				Height(coverArtHeight).
+				Width(width+2).
+				Height(coverArtHeight+2).
 				Align(lipgloss.Center).
 				AlignVertical(lipgloss.Center).
 				Render(renderCoverArt(m.coverArt, width, coverArtHeight)))
@@ -1186,8 +1189,8 @@ func mediaPlayerLyricsContent(m model, width int, height int) string {
 	finalLyrics = strings.Join(visibleLines, "\n")
 
 	return borderStyle.
-		Width(width).
-		Height(height).
+		Width(width + 2).
+		Height(height + 2).
 		Align(lipgloss.Center).
 		Render(lipgloss.NewStyle().MaxHeight(height).Render(finalLyrics))
 }
@@ -1237,8 +1240,8 @@ func mediaPlayerProgressBarContent(m model, width int) string {
 	)
 
 	return borderStyle.
-		Width(width).
-		Height(1).
+		Width(width + 2).
+		Height(3). // 1 content row + 2 border rows
 		Render(bar)
 }
 
