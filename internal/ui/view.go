@@ -20,18 +20,20 @@ import (
 // and Init commands, and the window title comes from the model state.
 func (m model) View() tea.View {
 	var content string
+	var images []tea.Image
 
 	if m.width < 50 || m.height < 25 {
 		content = viewToSmallContent(m)
 	} else if !m.readOnly && m.showMediaPlayer {
-		mediaContent := mediaPlayerContent(m)
+		mediaContent, mediaImages := mediaPlayerContent(m)
 		if m.showHelp {
 			content = compositeCentered(helpViewContent(), mediaContent)
 		} else {
 			content = zone.Scan(mediaContent)
+			images = mediaImages
 		}
 	} else {
-		base := m.BaseView()
+		base, baseImages := m.BaseView()
 
 		switch {
 		case m.showPlaylists:
@@ -56,6 +58,7 @@ func (m model) View() tea.View {
 			content = compositeCentered(helpViewContent(), base)
 		default:
 			content = zone.Scan(base)
+			images = baseImages
 		}
 	}
 
@@ -63,6 +66,19 @@ func (m model) View() tea.View {
 	v.AltScreen = true
 	if api.AppConfig.App.MouseSupport {
 		v.MouseMode = tea.MouseModeCellMotion
+	}
+	// Request alternate key values and all keys as escape codes so that
+	// keybinds can match on the physical BaseCode instead of the layout-
+	// dependent Text. Associated text keeps textinput working.
+	v.KeyboardEnhancements = tea.KeyboardEnhancements{
+		ReportAlternateKeys:        true,
+		ReportAllKeysAsEscapeCodes: true,
+		ReportAssociatedText:       true,
+	}
+	v.Images = images
+	if m.playerStatus.Duration > 0 && m.playerStatus.Title != "<nil>" {
+		percent := int(100 * m.playerStatus.Current / m.playerStatus.Duration)
+		v.ProgressBar = tea.NewProgressBar(tea.ProgressBarDefault, percent)
 	}
 	if m.windowTitle != "" {
 		v.WindowTitle = m.windowTitle
@@ -72,9 +88,11 @@ func (m model) View() tea.View {
 	return v
 }
 
-func (m model) BaseView() string {
+// BaseView renders the main screen. It also returns any native cover-art
+// images to draw over the reserved placeholder areas.
+func (m model) BaseView() (string, []tea.Image) {
 	if m.viewMode == viewLogin {
-		return loginView(m)
+		return loginView(m), nil
 	}
 
 	// SIZING
@@ -145,21 +163,30 @@ func (m model) BaseView() string {
 		return lipgloss.JoinVertical(lipgloss.Left,
 			topView,
 			centerView,
-		)
+		), nil
 	}
 
 	// FOOTER
+	footerContentStr, footerImage := footerContent(m)
 	footerView := m.buildFooterBorder().
 		Width(m.width - 2).
 		Height(footerHeight).
-		Render(footerContent(m))
+		Render(footerContentStr)
+
+	var images []tea.Image
+	if footerImage != nil {
+		// Shift the footer-relative coordinates into view coordinates.
+		img := *footerImage
+		img.Y += lipgloss.Height(topView) + lipgloss.Height(centerView)
+		images = append(images, img)
+	}
 
 	// COMBINE ALL VERTICALLY
 	return lipgloss.JoinVertical(lipgloss.Left,
 		topView,
 		centerView,
 		footerView,
-	)
+	), images
 }
 
 // Generate the login view
@@ -611,13 +638,23 @@ func (m model) buildMainViewBorder(width int) lipgloss.Style {
 }
 
 // Generate the footer
-func footerContent(m model) string {
+// footerContent returns the footer text plus, when the terminal supports
+// native image rendering, the tea.Image to draw over the reserved
+// placeholder block. The image coordinates are relative to the top of the
+// footer border: X=3 (border + 2 spaces), Y=2 (border + the leading blank
+// line of the footer content).
+func footerContent(m model) (string, *tea.Image) {
 	var content string
 
 	if api.AppConfig.Theme.DisplayAlbumArt && m.coverArt != nil {
-		albumArt := renderCoverArt(m.coverArt, footerCoverArtWidth, footerCoverArtHeight)
 		infoText := footerInformation(m, m.width-16)
-
+		if m.useNativeCoverArt() {
+			placeholder := coverArtPlaceholder(footerCoverArtWidth, footerCoverArtHeight)
+			content = lipgloss.JoinHorizontal(lipgloss.Left, "  ", placeholder, "  ", infoText)
+			img := nativeCoverArtImage(m.coverArt, 3, 2, footerCoverArtWidth, footerCoverArtHeight)
+			return "\n" + content, &img
+		}
+		albumArt := renderCoverArt(m.coverArt, footerCoverArtWidth, footerCoverArtHeight)
 		content = lipgloss.JoinHorizontal(lipgloss.Left, "  ", albumArt, "  ", infoText)
 	} else {
 		infoText := footerInformation(m, m.width-6)
@@ -625,7 +662,7 @@ func footerContent(m model) string {
 		content = lipgloss.JoinHorizontal(lipgloss.Left, "  ", infoText, "  ")
 	}
 
-	return "\n" + content
+	return "\n" + content, nil
 }
 
 func (m model) buildFooterBorder() lipgloss.Style {
@@ -764,8 +801,9 @@ func footerInformation(m model, width int) string {
 	return lipgloss.JoinVertical(lipgloss.Center, topRow, middleRow, "", bottomRow)
 }
 
-// Generate the media player
-func mediaPlayerContent(m model) string {
+// Generate the media player. Returns the rendered string plus any native
+// cover-art images to draw over the reserved placeholder area.
+func mediaPlayerContent(m model) (string, []tea.Image) {
 	var availableHeight int
 	var availableWidth int
 	var sideHeight int
@@ -780,7 +818,7 @@ func mediaPlayerContent(m model) string {
 	availableHeight = m.height - 3 // 3: progress bar
 
 	if availableHeight <= 0 {
-		return ""
+		return "", nil
 	}
 
 	sideHeight = availableHeight
@@ -793,9 +831,10 @@ func mediaPlayerContent(m model) string {
 		lyricsContentWidth += 1
 	}
 
+	sideContent, sideImages := mediaPlayerSideContent(m, sideContentWidth, sideHeight)
 	mediaPlayerContent = lipgloss.JoinHorizontal(
 		lipgloss.Top,
-		mediaPlayerSideContent(m, sideContentWidth, sideHeight),
+		sideContent,
 		mediaPlayerLyricsContent(m, lyricsContentWidth, lyricsHeight),
 	)
 
@@ -805,11 +844,12 @@ func mediaPlayerContent(m model) string {
 		lipgloss.Left,
 		mediaPlayerContent,
 		progressBarContent,
-	)
+	), sideImages
 }
 
-// Generate the media player side (manager)
-func mediaPlayerSideContent(m model, width int, height int) string {
+// Generate the media player side (manager). Returns the rendered string
+// plus a native cover-art image when applicable.
+func mediaPlayerSideContent(m model, width int, height int) (string, []tea.Image) {
 	var mediaPlayerSongContent string
 	var mediaPlayerQueueContent string
 
@@ -875,21 +915,41 @@ func mediaPlayerSideContent(m model, width int, height int) string {
 	}
 
 	// Cover Art
+	var images []tea.Image
 	if showCoverArt && remainingHeight >= 3 {
 		coverArtHeight = remainingHeight - 2
 
-		coverArtStr := renderCoverArt(m.coverArt, width, coverArtHeight)
+		// Top of the cover-art pane in view coordinates: heights of the
+		// sections rendered above it.
+		paneTop := lipgloss.Height(mediaPlayerSongContent)
+		if mediaPlayerQueueContent != "" {
+			paneTop += lipgloss.Height(mediaPlayerQueueContent)
+		}
 
-		sections = append(sections, borderStyle.
-			Width(width).
-			Height(coverArtHeight).
-			Align(lipgloss.Center).
-			AlignVertical(lipgloss.Center).
-			Render(coverArtStr))
+		if m.useNativeCoverArt() {
+			artWidth, artHeight := coverArtCellSize(m.coverArt, width-2, coverArtHeight)
+			contentWidth := width - 2
+			artX := 1 + max(0, (contentWidth-artWidth)/2)
+			artY := paneTop + 1 + max(0, (coverArtHeight-artHeight)/2)
+			images = append(images, nativeCoverArtImage(m.coverArt, artX, artY, artWidth, artHeight))
+			sections = append(sections, borderStyle.
+				Width(width).
+				Height(coverArtHeight).
+				Align(lipgloss.Center).
+				AlignVertical(lipgloss.Center).
+				Render(coverArtPlaceholder(artWidth, artHeight)))
+		} else {
+			sections = append(sections, borderStyle.
+				Width(width).
+				Height(coverArtHeight).
+				Align(lipgloss.Center).
+				AlignVertical(lipgloss.Center).
+				Render(renderCoverArt(m.coverArt, width, coverArtHeight)))
+		}
 	}
 
 	// Combining
-	return lipgloss.JoinVertical(lipgloss.Left, sections...)
+	return lipgloss.JoinVertical(lipgloss.Left, sections...), images
 }
 
 // Generate the media player song information
@@ -1691,8 +1751,38 @@ const (
 	footerCoverArtHeight = 4
 )
 
+// useNativeCoverArt reports whether the terminal can draw real images
+// (Kitty, Sixel, iTerm2). Half-block terminals and the period before
+// ImageSupportMsg arrives fall back to the mosaic renderer.
+func (m model) useNativeCoverArt() bool {
+	return m.coverArt != nil && m.imageSupportKnown && m.imageSupport.Protocol != tea.ImageProtocolHalfBlocks
+}
+
+// coverArtPlaceholder reserves a blank block of the given size for a native
+// image. The image itself is drawn by Bubble Tea over this area.
+func coverArtPlaceholder(width, height int) string {
+	line := strings.Repeat(" ", max(0, width))
+	lines := make([]string, max(0, height))
+	for i := range lines {
+		lines[i] = line
+	}
+	return strings.Join(lines, "\n")
+}
+
+func nativeCoverArtImage(img image.Image, x, y, width, height int) tea.Image {
+	return tea.Image{
+		Image:  img,
+		X:      x,
+		Y:      y,
+		Width:  width,
+		Height: height,
+		Fit:    tea.FitContain,
+	}
+}
+
 // Helper: Render the cover art as a pixelated mosaic that fills as much of the
 // given terminal cell box as possible, preserving the image aspect ratio.
+// Used only as a fallback when the terminal cannot draw real images.
 func renderCoverArt(img image.Image, maxWidth int, maxHeight int) string {
 	if img == nil || maxWidth < 1 || maxHeight < 1 {
 		return ""

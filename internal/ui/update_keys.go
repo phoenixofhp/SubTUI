@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
@@ -14,7 +15,7 @@ import (
 )
 
 func (m model) handlesKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	key := msg.String()
+	key := physicalKeyString(msg)
 
 	if keyMatches(key, api.AppConfig.Keybinds.Global.HardQuit) {
 		return hardQuit(m)
@@ -288,6 +289,115 @@ func keyMatches(key string, bindings []string) bool {
 		}
 	}
 	return false
+}
+
+// physicalKeyString returns a canonical key representation that does not
+// depend on the user's keyboard layout. When the terminal reports alternate
+// key values (Kitty Keyboard Protocol, requested via
+// View.KeyboardEnhancements), the physical PC-101 BaseCode is used instead of
+// the layout-dependent Text: on an AZERTY keyboard the physical 'q' key
+// produces 'a', but BaseCode is still 'q'. Shift is folded into the case of
+// letters and into the US shifted symbol for punctuation, matching the
+// binding style in config.toml ('G', '?', ...). Special keys (enter, tab,
+// pgup, ...) are layout independent and use Keystroke(). Without BaseCode
+// it falls back to msg.String(), preserving previous behavior.
+func physicalKeyString(msg tea.KeyPressMsg) string {
+	if isSpecialKey(msg.Code) {
+		return msg.Keystroke()
+	}
+	if msg.BaseCode == 0 {
+		return msg.String()
+	}
+
+	shift := msg.Mod.Contains(tea.ModShift) || msg.Mod.Contains(tea.ModCapsLock)
+	base := msg.BaseCode
+
+	var sb strings.Builder
+	if msg.Mod.Contains(tea.ModCtrl) {
+		sb.WriteString("ctrl+")
+	}
+	if msg.Mod.Contains(tea.ModAlt) {
+		sb.WriteString("alt+")
+	}
+	if msg.Mod.Contains(tea.ModMeta) {
+		sb.WriteString("meta+")
+	}
+	if msg.Mod.Contains(tea.ModHyper) {
+		sb.WriteString("hyper+")
+	}
+	if msg.Mod.Contains(tea.ModSuper) {
+		sb.WriteString("super+")
+	}
+
+	switch {
+	case unicode.IsLetter(base):
+		base = unicode.ToLower(base)
+		if shift {
+			base = unicode.ToUpper(base)
+		}
+		sb.WriteRune(base)
+	case shift && unicode.IsDigit(base):
+		sb.WriteRune(shiftedSymbol(base))
+	case shift:
+		sb.WriteRune(shiftedSymbol(base))
+	default:
+		sb.WriteRune(base)
+	}
+	return sb.String()
+}
+
+func isSpecialKey(code rune) bool {
+	return code < ' ' || code == 0x7f || code > unicode.MaxRune || code == tea.KeySpace
+}
+
+// shiftedSymbol maps a PC-101 base key to its US shifted symbol.
+func shiftedSymbol(base rune) rune {
+	switch base {
+	case '1':
+		return '!'
+	case '2':
+		return '@'
+	case '3':
+		return '#'
+	case '4':
+		return '$'
+	case '5':
+		return '%'
+	case '6':
+		return '^'
+	case '7':
+		return '&'
+	case '8':
+		return '*'
+	case '9':
+		return '('
+	case '0':
+		return ')'
+	case '-':
+		return '_'
+	case '=':
+		return '+'
+	case '/':
+		return '?'
+	case ',':
+		return '<'
+	case '.':
+		return '>'
+	case ';':
+		return ':'
+	case '\'':
+		return '"'
+	case '[':
+		return '{'
+	case ']':
+		return '}'
+	case '\\':
+		return '|'
+	case '`':
+		return '~'
+	default:
+		return base
+	}
 }
 
 func typeInput(m model, msg tea.Msg) (model, tea.Cmd) {
@@ -1585,7 +1695,7 @@ func (m *model) updateLoginInputs(msg tea.Msg) tea.Cmd {
 }
 
 func login(m model, msg tea.KeyPressMsg) (model, tea.Cmd) {
-	key := msg.String()
+	key := physicalKeyString(msg)
 	switch key {
 	case "enter":
 		m.loading = true
@@ -1738,7 +1848,7 @@ func login(m model, msg tea.KeyPressMsg) (model, tea.Cmd) {
 }
 
 func playerMenu(m model, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	key := msg.String()
+	key := physicalKeyString(msg)
 
 	// Toggle help overlay
 	if keyMatches(key, api.AppConfig.Keybinds.Global.Help) {

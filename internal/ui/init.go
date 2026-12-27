@@ -50,6 +50,9 @@ func InitialModel(readOnly bool) model {
 func (m model) Init() tea.Cmd {
 	var cmds []tea.Cmd
 	cmds = append(cmds, textinput.Blink)
+	// Ask how the terminal draws images so cover art can use the native
+	// renderer (Kitty/Sixel/iTerm2) instead of the mosaic fallback.
+	cmds = append(cmds, tea.RequestImageSupport)
 
 	if m.viewMode == viewList {
 		cmds = append(cmds, attemptLoginCmd())

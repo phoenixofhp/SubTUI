@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
 	"github.com/MattiaPun/SubTUI/v2/internal/integration"
 	"github.com/MattiaPun/SubTUI/v2/internal/player"
@@ -50,6 +51,17 @@ type model struct {
 
 	// Cover Art
 	coverArt image.Image
+
+	// Image support reported by Bubble Tea v2 via ImageSupportMsg. The
+	// protocol decides whether cover art is drawn natively (Kitty, Sixel,
+	// iTerm2) or falls back to the mosaic rendering.
+	imageSupport      tea.ImageSupportMsg
+	imageSupportKnown bool
+
+	// Keyboard enhancements reported via KeyboardEnhancementsMsg. When
+	// alternate key values are available, BaseCode matching makes keybinds
+	// independent of the user's keyboard layout.
+	keyboardEnhancements tea.KeyboardEnhancementsMsg
 
 	// App State
 	err                error

@@ -19,6 +19,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseReleaseMsg:
 		return m.handleMouse(msg)
 
+	case tea.ImageSupportMsg:
+		return m.handleImageSupport(msg)
+
+	case tea.KeyboardEnhancementsMsg:
+		return m.handleKeyboardEnhancements(msg)
+
 	case loginResultMsg:
 		return m.handleLoginResult(msg)
 

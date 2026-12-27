@@ -34,6 +34,17 @@ func (m model) handleWindowResize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m model) handleImageSupport(msg tea.ImageSupportMsg) (tea.Model, tea.Cmd) {
+	m.imageSupport = msg
+	m.imageSupportKnown = true
+	return m, nil
+}
+
+func (m model) handleKeyboardEnhancements(msg tea.KeyboardEnhancementsMsg) (tea.Model, tea.Cmd) {
+	m.keyboardEnhancements = msg
+	return m, nil
+}
+
 func (m model) handleMouse(msg tea.MouseReleaseMsg) (tea.Model, tea.Cmd) {
 	if msg.Button != tea.MouseLeft {
 		return m, nil

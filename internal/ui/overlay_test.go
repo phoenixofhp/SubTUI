@@ -60,6 +60,27 @@ func TestViewDeclaresAltScreenAndTitle(t *testing.T) {
 	}
 }
 
+func TestViewProgressBar(t *testing.T) {
+	zone.NewGlobal()
+	defer zone.Close()
+
+	m := InitialModel(false)
+	m.width = 100
+	m.height = 30
+	m.playerStatus.Title = "Song"
+	m.playerStatus.Duration = 10
+	m.playerStatus.Current = 5
+
+	if got := m.View().ProgressBar; got == nil || got.Value != 50 {
+		t.Fatalf("expected progress bar at 50, got %+v", got)
+	}
+
+	m.playerStatus.Duration = 0
+	if m.View().ProgressBar != nil {
+		t.Fatal("expected no progress bar without a duration")
+	}
+}
+
 func TestViewEnablesMouseWhenConfigured(t *testing.T) {
 	zone.NewGlobal()
 	defer zone.Close()

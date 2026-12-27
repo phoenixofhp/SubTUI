@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
@@ -66,6 +67,22 @@ func blockRun(line string) int {
 	return best
 }
 
+func TestUseNativeCoverArt(t *testing.T) {
+	m := model{coverArt: solidImage(500, 500)}
+	if m.useNativeCoverArt() {
+		t.Fatal("expected fallback before ImageSupportMsg arrives")
+	}
+	m.imageSupportKnown = true
+	m.imageSupport.Protocol = tea.ImageProtocolHalfBlocks
+	if m.useNativeCoverArt() {
+		t.Fatal("expected mosaic fallback for half-block terminals")
+	}
+	m.imageSupport.Protocol = tea.ImageProtocolKitty
+	if !m.useNativeCoverArt() {
+		t.Fatal("expected native rendering for Kitty terminals")
+	}
+}
+
 func TestCoverArtFillsMediaPlayerPane(t *testing.T) {
 	InitStyles()
 
@@ -78,7 +95,15 @@ func TestCoverArtFillsMediaPlayerPane(t *testing.T) {
 		queueIndex:      0,
 	}
 
-	content := ansi.Strip(mediaPlayerContent(m))
+	// Half-block terminals use the mosaic fallback.
+	m.imageSupportKnown = true
+	m.imageSupport.Protocol = tea.ImageProtocolHalfBlocks
+
+	contentStr, images := mediaPlayerContent(m)
+	if len(images) != 0 {
+		t.Fatalf("expected no native images in fallback mode, got %d", len(images))
+	}
+	content := ansi.Strip(contentStr)
 	lines := strings.Split(content, "\n")
 
 	runs, rows := 0, 0
@@ -111,6 +136,40 @@ func TestCoverArtFillsMediaPlayerPane(t *testing.T) {
 	}
 }
 
+func TestCoverArtNativeMediaPlayerPane(t *testing.T) {
+	InitStyles()
+
+	m := model{
+		width:             160,
+		height:            45,
+		showMediaPlayer:   true,
+		coverArt:          solidImage(500, 500),
+		queue:             []api.Song{{Title: "Song", Artist: "Artist", Album: "Album"}},
+		queueIndex:        0,
+		imageSupportKnown: true,
+		imageSupport:      tea.ImageSupportMsg{Protocol: tea.ImageProtocolKitty},
+	}
+
+	contentStr, images := mediaPlayerContent(m)
+	if len(images) != 1 {
+		t.Fatalf("expected one native image, got %d", len(images))
+	}
+	img := images[0]
+	wantW, wantH := coverArtCellSize(m.coverArt, 60, 17)
+	if img.Width != wantW || img.Height != wantH {
+		t.Fatalf("native image is %dx%d, want %dx%d", img.Width, img.Height, wantW, wantH)
+	}
+	if img.X != 1+(60-wantW)/2 || img.Y < 1 || img.Y+img.Height > m.height {
+		t.Fatalf("native image at (%d,%d), want centered in side pane", img.X, img.Y)
+	}
+	if img.Image != m.coverArt || img.Fit != tea.FitContain {
+		t.Fatal("native image must carry the cover art with FitContain")
+	}
+	if strings.Contains(ansi.Strip(contentStr), "█") {
+		t.Fatal("native mode must not render mosaic blocks")
+	}
+}
+
 func TestFooterCoverArtSize(t *testing.T) {
 	InitStyles()
 	api.AppConfig.Theme.DisplayAlbumArt = true
@@ -124,7 +183,15 @@ func TestFooterCoverArtSize(t *testing.T) {
 		queueIndex: 0,
 	}
 
-	content := ansi.Strip(footerContent(m))
+	// Half-block terminals use the mosaic fallback.
+	m.imageSupportKnown = true
+	m.imageSupport.Protocol = tea.ImageProtocolHalfBlocks
+
+	contentStr, img := footerContent(m)
+	if img != nil {
+		t.Fatal("expected no native image in fallback mode")
+	}
+	content := ansi.Strip(contentStr)
 	rows, runs := 0, 0
 	for _, line := range strings.Split(content, "\n") {
 		if run := blockRun(line); run > 0 {
@@ -137,5 +204,29 @@ func TestFooterCoverArtSize(t *testing.T) {
 
 	if runs != footerCoverArtWidth || rows != footerCoverArtHeight {
 		t.Fatalf("footer art block is %dx%d, want %dx%d", runs, rows, footerCoverArtWidth, footerCoverArtHeight)
+	}
+}
+
+func TestFooterCoverArtNative(t *testing.T) {
+	InitStyles()
+	api.AppConfig.Theme.DisplayAlbumArt = true
+	t.Cleanup(func() { api.AppConfig.Theme.DisplayAlbumArt = false })
+
+	m := model{
+		width:             160,
+		height:            45,
+		coverArt:          solidImage(500, 500),
+		queue:             []api.Song{{Title: "Song", Artist: "Artist", Album: "Album"}},
+		queueIndex:        0,
+		imageSupportKnown: true,
+		imageSupport:      tea.ImageSupportMsg{Protocol: tea.ImageProtocolSixel},
+	}
+
+	_, img := footerContent(m)
+	if img == nil {
+		t.Fatal("expected a native footer image")
+	}
+	if img.X != 3 || img.Y != 2 || img.Width != footerCoverArtWidth || img.Height != footerCoverArtHeight {
+		t.Fatalf("footer image = %+v, want X=3 Y=2 %dx%d", *img, footerCoverArtWidth, footerCoverArtHeight)
 	}
 }
