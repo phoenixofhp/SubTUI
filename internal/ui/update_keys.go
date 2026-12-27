@@ -6,14 +6,14 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
 	"github.com/MattiaPun/SubTUI/v2/internal/integration"
 	"github.com/MattiaPun/SubTUI/v2/internal/player"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
-func (m model) handlesKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m model) handlesKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 
 	if keyMatches(key, api.AppConfig.Keybinds.Global.HardQuit) {
@@ -1584,7 +1584,7 @@ func (m *model) updateLoginInputs(msg tea.Msg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-func login(m model, msg tea.KeyMsg) (model, tea.Cmd) {
+func login(m model, msg tea.KeyPressMsg) (model, tea.Cmd) {
 	key := msg.String()
 	switch key {
 	case "enter":
@@ -1737,7 +1737,7 @@ func login(m model, msg tea.KeyMsg) (model, tea.Cmd) {
 	return m, m.updateLoginInputs(msg)
 }
 
-func playerMenu(m model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func playerMenu(m model, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 
 	// Toggle help overlay

@@ -1,15 +1,16 @@
 package ui
 
 import (
+	"charm.land/lipgloss/v2"
+	"charm.land/lipgloss/v2/compat"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
-	"github.com/charmbracelet/lipgloss"
 )
 
 type Styles struct {
-	Subtle    lipgloss.AdaptiveColor
-	Highlight lipgloss.AdaptiveColor
-	Special   lipgloss.AdaptiveColor
-	Filtered  lipgloss.AdaptiveColor
+	Subtle    compat.AdaptiveColor
+	Highlight compat.AdaptiveColor
+	Special   compat.AdaptiveColor
+	Filtered  compat.AdaptiveColor
 }
 
 var Theme Styles
@@ -31,16 +32,17 @@ var (
 	selectionStyle       lipgloss.Style
 )
 
-func checkColors(colors []string) lipgloss.AdaptiveColor {
+func checkColors(colors []string) compat.AdaptiveColor {
 	if len(colors) == 0 {
-		return lipgloss.AdaptiveColor{}
+		return compat.AdaptiveColor{Light: lipgloss.NoColor{}, Dark: lipgloss.NoColor{}}
 	}
 
 	if len(colors) == 1 {
-		return lipgloss.AdaptiveColor{Light: colors[0], Dark: colors[0]}
+		c := lipgloss.Color(colors[0])
+		return compat.AdaptiveColor{Light: c, Dark: c}
 	}
 
-	return lipgloss.AdaptiveColor{Light: colors[0], Dark: colors[1]}
+	return compat.AdaptiveColor{Light: lipgloss.Color(colors[0]), Dark: lipgloss.Color(colors[1])}
 }
 
 func InitStyles() {

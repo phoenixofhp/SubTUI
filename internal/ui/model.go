@@ -4,10 +4,10 @@ import (
 	"image"
 	"time"
 
+	"charm.land/bubbles/v2/textinput"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
 	"github.com/MattiaPun/SubTUI/v2/internal/integration"
 	"github.com/MattiaPun/SubTUI/v2/internal/player"
-	"github.com/charmbracelet/bubbles/textinput"
 )
 
 var albumTypes = []string{"All", "Random", "Favorites", "Recently Added", "Recently Played", "Most Played"}
@@ -37,6 +37,10 @@ type model struct {
 	// Window Dimensions
 	width  int
 	height int
+
+	// windowTitle is declared on the View in Bubble Tea v2 instead of
+	// being set imperatively via tea.SetWindowTitle commands.
+	windowTitle string
 
 	// View Mode
 	viewMode        int
@@ -82,7 +86,6 @@ type model struct {
 	showHelp        bool
 	showPlaylists   bool
 	showRating      bool
-	helpModel       HelpModel
 
 	// Pagination State
 	lastSearchQuery string
@@ -112,19 +115,6 @@ type model struct {
 	songLinesOffset int
 	lyricsSongID    string
 	lyricsLoading   bool
-}
-
-type HelpModel struct {
-	Width  int
-	Height int
-}
-
-type ContentModel struct {
-	Content string
-}
-
-type BackgroundWrapper struct {
-	RenderedView string
 }
 
 type loginResultMsg struct {

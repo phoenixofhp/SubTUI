@@ -1,9 +1,9 @@
 package ui
 
 import (
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func InitialModel(readOnly bool) model {
@@ -11,7 +11,7 @@ func InitialModel(readOnly bool) model {
 	ti.Placeholder = "Search songs..."
 	ti.Focus()
 	ti.CharLimit = 156
-	ti.Width = 50
+	ti.SetWidth(50)
 
 	startMode := viewList
 	if api.AppServerConfig.Server.URL == "" ||
@@ -41,7 +41,6 @@ func InitialModel(readOnly bool) model {
 		showMediaPlayer:    false,
 		showHelp:           false,
 		showPlaylists:      false,
-		helpModel:          NewHelpModel(),
 		discordRPC:         !readOnly && api.AppConfig.App.DiscordRPC,
 		notify:             !readOnly && api.AppConfig.App.Notifications,
 		readOnly:           readOnly,
@@ -56,10 +55,6 @@ func (m model) Init() tea.Cmd {
 		cmds = append(cmds, attemptLoginCmd())
 	}
 
-	if api.AppConfig.App.MouseSupport {
-		cmds = append(cmds, tea.EnableMouseCellMotion)
-	}
-
 	return tea.Batch(cmds...)
 }
 
@@ -68,23 +63,23 @@ func initialLoginInputs() []textinput.Model {
 
 	inputs[0] = textinput.New()
 	inputs[0].Placeholder = "http(s)://music.example.com"
-	inputs[0].Width = 30
+	inputs[0].SetWidth(30)
 	inputs[0].Focus()
 	inputs[0].Prompt = "URL:      "
 
 	inputs[1] = textinput.New()
 	inputs[1].Placeholder = "username"
-	inputs[1].Width = 30
+	inputs[1].SetWidth(30)
 	inputs[1].Prompt = "Username: "
 
 	inputs[2] = textinput.New()
 	inputs[2].Placeholder = "password"
 	inputs[2].EchoMode = textinput.EchoPassword
-	inputs[2].Width = 30
+	inputs[2].SetWidth(30)
 	inputs[2].Prompt = "Password: "
 
 	inputs[3] = textinput.New()
-	inputs[3].Width = 30
+	inputs[3].SetWidth(30)
 
 	return inputs
 }

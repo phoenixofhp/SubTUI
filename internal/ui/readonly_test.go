@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 )
 
 func TestReadOnlyModeGuardsAndUI(t *testing.T) {
@@ -44,12 +44,15 @@ func TestReadOnlyModeGuardsAndUI(t *testing.T) {
 	}
 
 	view := m.View()
-	if strings.Contains(view, "Nothing playing") {
+	if !view.AltScreen {
+		t.Fatal("expected view to enable the alt screen")
+	}
+	if strings.Contains(view.Content, "Nothing playing") {
 		t.Fatal("expected readOnly view to omit the footer")
 	}
 
 	m.showMediaPlayer = true
-	if strings.Contains(m.View(), "Nothing playing") {
+	if strings.Contains(m.View().Content, "Nothing playing") {
 		t.Fatal("expected readOnly view not to render media player even if showMediaPlayer is set")
 	}
 

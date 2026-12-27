@@ -3,8 +3,8 @@ package ui
 import (
 	"testing"
 
+	"charm.land/bubbles/v2/textinput"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
-	"github.com/charmbracelet/bubbles/textinput"
 )
 
 func newSearchModel(query string) model {

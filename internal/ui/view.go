@@ -7,75 +7,69 @@ import (
 	"strconv"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/mosaic"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 	"github.com/mattn/go-runewidth"
-
-	overlay "github.com/rmhubbert/bubbletea-overlay"
 )
 
-func (m model) View() string {
+// View renders the current screen as a declarative Bubble Tea v2 view.
+// Alt-screen and mouse handling live here instead of in NewProgram options
+// and Init commands, and the window title comes from the model state.
+func (m model) View() tea.View {
+	var content string
+
 	if m.width < 50 || m.height < 25 {
-		return viewToSmallContent(m)
-	}
-
-	if !m.readOnly && m.showMediaPlayer {
-		content := mediaPlayerContent(m)
-
+		content = viewToSmallContent(m)
+	} else if !m.readOnly && m.showMediaPlayer {
+		mediaContent := mediaPlayerContent(m)
 		if m.showHelp {
-			bg := BackgroundWrapper{RenderedView: content}
-			return overlay.New(m.helpModel, bg, overlay.Center, overlay.Center, 0, 0).View()
-
+			content = compositeCentered(helpViewContent(), mediaContent)
+		} else {
+			content = zone.Scan(mediaContent)
 		}
+	} else {
+		base := m.BaseView()
 
-		return zone.Scan(content)
+		switch {
+		case m.showPlaylists:
+			styledContent := popupStyle.Render(
+				lipgloss.JoinVertical(lipgloss.Center,
+					lipgloss.NewStyle().Bold(true).Render("Select Playlist"),
+					"",
+					addToPlaylistContent(m),
+				),
+			)
+			content = compositeCentered(styledContent, base)
+		case m.showRating:
+			styledContent := popupStyle.Render(
+				lipgloss.JoinVertical(lipgloss.Center,
+					lipgloss.NewStyle().Bold(true).Render("Select Rating"),
+					"",
+					addRatingContent(m),
+				),
+			)
+			content = compositeCentered(styledContent, base)
+		case m.showHelp:
+			content = compositeCentered(helpViewContent(), base)
+		default:
+			content = zone.Scan(base)
+		}
 	}
 
-	base := m.BaseView()
-
-	if m.showPlaylists {
-		content := addToPlaylistContent(m)
-
-		styledContent := popupStyle.Render(
-			lipgloss.JoinVertical(lipgloss.Center,
-				lipgloss.NewStyle().Bold(true).Render("Select Playlist"),
-				"",
-				content,
-			),
-		)
-
-		fg := ContentModel{Content: styledContent}
-		bg := BackgroundWrapper{RenderedView: base}
-
-		return overlay.New(fg, bg, overlay.Center, overlay.Center, 0, 0).View()
+	v := tea.NewView(content)
+	v.AltScreen = true
+	if api.AppConfig.App.MouseSupport {
+		v.MouseMode = tea.MouseModeCellMotion
 	}
-
-	if m.showRating {
-		content := addRatingContent(m)
-
-		styledContent := popupStyle.Render(
-			lipgloss.JoinVertical(lipgloss.Center,
-				lipgloss.NewStyle().Bold(true).Render("Select Rating"),
-				"",
-				content,
-			),
-		)
-
-		fg := ContentModel{Content: styledContent}
-		bg := BackgroundWrapper{RenderedView: base}
-
-		return overlay.New(fg, bg, overlay.Center, overlay.Center, 0, 0).View()
-
+	if m.windowTitle != "" {
+		v.WindowTitle = m.windowTitle
+	} else {
+		v.WindowTitle = "SubTUI"
 	}
-
-	if m.showHelp {
-		bg := BackgroundWrapper{RenderedView: base}
-		return overlay.New(m.helpModel, bg, overlay.Center, overlay.Center, 0, 0).View()
-	}
-
-	return zone.Scan(base)
+	return v
 }
 
 func (m model) BaseView() string {
@@ -230,7 +224,7 @@ func loginView(m model) string {
 		lipgloss.Center,
 		loginBoxStyle.Render(content),
 		lipgloss.WithWhitespaceChars(" "),
-		lipgloss.WithWhitespaceForeground(lipgloss.NoColor{}),
+		lipgloss.WithWhitespaceStyle(lipgloss.NewStyle().Foreground(lipgloss.NoColor{})),
 	)
 }
 

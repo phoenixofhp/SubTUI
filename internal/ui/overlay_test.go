@@ -1,0 +1,77 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	zone "github.com/lrstanley/bubblezone/v2"
+
+	"github.com/MattiaPun/SubTUI/v2/internal/api"
+)
+
+func TestCompositeCenteredOverlaysForeground(t *testing.T) {
+	bg := "0123456789\n0123456789\n0123456789\n0123456789\n0123456789"
+	fg := "AB\nCD"
+
+	got := compositeCentered(fg, bg)
+	lines := strings.Split(got, "\n")
+	if len(lines) != 5 {
+		t.Fatalf("expected 5 lines, got %d: %q", len(lines), got)
+	}
+	// fg (2 wide, 2 tall) is centred in a 10x5 background: x=4, y=1.
+	if lines[1] != "0123AB6789" || lines[2] != "0123CD6789" {
+		t.Fatalf("foreground not centred: %q", got)
+	}
+	if lines[0] != "0123456789" || lines[4] != "0123456789" {
+		t.Fatalf("background lines outside overlay changed: %q", got)
+	}
+}
+
+func TestCompositeCenteredSingleLineAndEmpty(t *testing.T) {
+	if got := compositeCentered("fg", "bg"); got != "fg" {
+		t.Fatalf("single-line composite = %q, want fg", got)
+	}
+	if got := compositeCentered("", "bg"); got != "bg" {
+		t.Fatalf("empty foreground = %q, want bg", got)
+	}
+	if got := compositeCentered("fg", ""); got != "fg" {
+		t.Fatalf("empty background = %q, want fg", got)
+	}
+}
+
+func TestViewDeclaresAltScreenAndTitle(t *testing.T) {
+	zone.NewGlobal()
+	defer zone.Close()
+
+	m := InitialModel(false)
+	m.width = 100
+	m.height = 30
+
+	v := m.View()
+	if !v.AltScreen {
+		t.Fatal("expected View to enable the alt screen")
+	}
+	if v.WindowTitle != "SubTUI" {
+		t.Fatalf("expected default window title %q, got %q", "SubTUI", v.WindowTitle)
+	}
+	if v.MouseMode != tea.MouseModeNone {
+		t.Fatalf("expected MouseModeNone when mouse support is off, got %v", v.MouseMode)
+	}
+}
+
+func TestViewEnablesMouseWhenConfigured(t *testing.T) {
+	zone.NewGlobal()
+	defer zone.Close()
+
+	api.AppConfig.App.MouseSupport = true
+	t.Cleanup(func() { api.AppConfig.App.MouseSupport = false })
+
+	m := InitialModel(false)
+	m.width = 100
+	m.height = 30
+
+	if m.View().MouseMode != tea.MouseModeCellMotion {
+		t.Fatal("expected a mouse mode when mouse support is enabled")
+	}
+}

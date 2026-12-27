@@ -1,8 +1,8 @@
 package ui
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/integration"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -13,10 +13,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		return m.handleWindowResize(msg)
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return m.handlesKeys(msg)
 
-	case tea.MouseMsg:
+	case tea.MouseReleaseMsg:
 		return m.handleMouse(msg)
 
 	case loginResultMsg:

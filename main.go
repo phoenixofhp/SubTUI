@@ -8,13 +8,13 @@ import (
 	"os"
 	"path/filepath"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
 	"github.com/MattiaPun/SubTUI/v2/internal/integration"
 	"github.com/MattiaPun/SubTUI/v2/internal/player"
 	"github.com/MattiaPun/SubTUI/v2/internal/ui"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gen2brain/beeep"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 )
 
 var (
@@ -88,8 +88,8 @@ func main() {
 	// Quiet MPV when TUI is killed
 	defer player.ShutdownPlayer()
 
-	// Init TUI
-	p := tea.NewProgram(ui.InitialModel(readOnly), tea.WithAltScreen())
+	// Init TUI. Alt-screen and mouse mode are declared on the View in v2.
+	p := tea.NewProgram(ui.InitialModel(readOnly))
 
 	// Start background services (primary instance only)
 	if !readOnly {

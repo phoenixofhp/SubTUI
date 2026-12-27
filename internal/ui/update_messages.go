@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
 	"github.com/MattiaPun/SubTUI/v2/internal/integration"
 	"github.com/MattiaPun/SubTUI/v2/internal/player"
 	"github.com/atotto/clipboard"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gen2brain/beeep"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 )
 
 const doubleClickThreshold = 500 * time.Millisecond
@@ -34,8 +34,8 @@ func (m model) handleWindowResize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-	if msg.Action != tea.MouseActionRelease || msg.Button != tea.MouseButtonLeft {
+func (m model) handleMouse(msg tea.MouseReleaseMsg) (tea.Model, tea.Cmd) {
+	if msg.Button != tea.MouseLeft {
 		return m, nil
 	}
 
@@ -351,7 +351,7 @@ func (m model) handleStatus(msg statusMsg) (tea.Model, tea.Cmd) {
 		m.lyricsSongID = ""
 		m.lyricsLoading = false
 
-		cmds = append(cmds, tea.SetWindowTitle("SubTUI"))
+		m.windowTitle = "SubTUI"
 		return m, tea.Batch(cmds...)
 	}
 
@@ -428,9 +428,8 @@ func (m model) handleStatus(msg statusMsg) (tea.Model, tea.Cmd) {
 		// Warm the caches for the next track while this one plays.
 		cmds = append(cmds, m.prefetchNextTrackCmd())
 
-		windowTitle := fmt.Sprintf("%s - %s", metadata.Title, metadata.Artist)
-		cmds = append(cmds, tea.SetWindowTitle(windowTitle)) // Update windows title
-		cmds = append(cmds, m.savePlayQueue())               // Server queue update
+		m.windowTitle = fmt.Sprintf("%s - %s", metadata.Title, metadata.Artist)
+		cmds = append(cmds, m.savePlayQueue()) // Server queue update
 	}
 
 	// Discord update

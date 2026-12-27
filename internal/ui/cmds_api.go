@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"sync"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
 	"github.com/MattiaPun/SubTUI/v2/internal/covercache"
 	"github.com/MattiaPun/SubTUI/v2/internal/lyricscache"
-	tea "github.com/charmbracelet/bubbletea"
 	_ "golang.org/x/image/webp"
 )
 

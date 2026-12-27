@@ -1,8 +1,8 @@
 package ui
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"github.com/MattiaPun/SubTUI/v2/internal/api"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // nextSong returns the track that will play after the current one.
