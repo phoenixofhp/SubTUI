@@ -58,11 +58,6 @@ type model struct {
 	imageSupport      tea.ImageSupportMsg
 	imageSupportKnown bool
 
-	// Keyboard enhancements reported via KeyboardEnhancementsMsg. When
-	// alternate key values are available, BaseCode matching makes keybinds
-	// independent of the user's keyboard layout.
-	keyboardEnhancements tea.KeyboardEnhancementsMsg
-
 	// App State
 	err                error
 	loading            bool

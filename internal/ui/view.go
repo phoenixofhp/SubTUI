@@ -86,6 +86,9 @@ func (m model) View() tea.View {
 	}
 	if m.loading {
 		v.ProgramStatus.State = tea.ProgramStateWorking
+	} else if m.err != nil {
+		v.ProgramStatus.State = tea.ProgramStateError
+		v.ProgramStatus.Message = m.err.Error()
 	}
 	if m.playerStatus.Duration > 0 && m.playerStatus.Title != "<nil>" {
 		percent := int(100 * m.playerStatus.Current / m.playerStatus.Duration)
@@ -1799,10 +1802,23 @@ const (
 )
 
 // useNativeCoverArt reports whether the terminal can draw real images
-// (Kitty, Sixel, iTerm2). Half-block terminals and the period before
-// ImageSupportMsg arrives fall back to the mosaic renderer.
+// (Kitty, Sixel, iTerm2). Half-block terminals, the period before
+// ImageSupportMsg arrives, and an unresolved Auto protocol fall back to
+// the mosaic renderer. The mosaic_cover_art config option forces the
+// mosaic style on all terminals.
 func (m model) useNativeCoverArt() bool {
-	return m.coverArt != nil && m.imageSupportKnown && m.imageSupport.Protocol != tea.ImageProtocolHalfBlocks
+	if api.AppConfig.Theme.MosaicCoverArt {
+		return false
+	}
+	if m.coverArt == nil || !m.imageSupportKnown {
+		return false
+	}
+	switch m.imageSupport.Protocol {
+	case tea.ImageProtocolKitty, tea.ImageProtocolSixel, tea.ImageProtocolITerm2:
+		return true
+	default:
+		return false
+	}
 }
 
 // coverArtPlaceholder reserves a blank block of the given size for a native

@@ -25,9 +25,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.ImageSupportMsg:
 		return m.handleImageSupport(msg)
 
-	case tea.KeyboardEnhancementsMsg:
-		return m.handleKeyboardEnhancements(msg)
-
 	case tea.BackgroundColorMsg:
 		return m.handleBackgroundColor(msg)
 

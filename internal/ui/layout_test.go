@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image/color"
 	"testing"
 
@@ -117,6 +118,29 @@ func TestHandleWindowResizeClampsCursor(t *testing.T) {
 	}
 }
 
+func TestHandleWindowResizeResizesLoginInputsRegardlessOfMode(t *testing.T) {
+	zone.NewGlobal()
+	InitStyles()
+
+	m := InitialModel(false)
+	m.viewMode = viewList // not in login mode at resize time
+	res, _ := m.Update(tea.WindowSizeMsg{Width: 50, Height: 25})
+	m = res.(model)
+	for i, input := range m.loginInputs {
+		// 50 - loginHeaderSlack (21) = 29, inside the 30 cap.
+		if got := input.Width(); got != 29 {
+			t.Fatalf("login input %d width = %d after resize in list mode, want 29", i, got)
+		}
+	}
+	if got := filterControlWidth(m); got != 9 {
+		t.Fatalf("filterControlWidth(Songs) = %d, want 9", got)
+	}
+	m.filterMode = filterAlbums
+	if got := filterControlWidth(m); got != 10 {
+		t.Fatalf("filterControlWidth(Albums) = %d, want 10", got)
+	}
+}
+
 func TestPasteIntoSearch(t *testing.T) {
 	zone.NewGlobal()
 	InitStyles()
@@ -134,6 +158,31 @@ func TestPasteIntoSearch(t *testing.T) {
 	}
 }
 
+func TestPasteIntoLogin(t *testing.T) {
+	zone.NewGlobal()
+	InitStyles()
+	// Empty server config makes InitialModel start in login mode, with
+	// the URL field focused.
+	api.AppServerConfig.Server.URL = ""
+	t.Cleanup(func() { api.AppServerConfig.Server.URL = "" })
+
+	m := InitialModel(false)
+	if m.viewMode != viewLogin {
+		t.Fatalf("expected login mode, got %d", m.viewMode)
+	}
+	res, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 25})
+	m = res.(model)
+	res, _ = m.Update(tea.PasteMsg{Content: "http://music.example.com"})
+	m = res.(model)
+	if m.loginInputs[0].Value() != "http://music.example.com" {
+		t.Fatalf("paste into login URL gave %q", m.loginInputs[0].Value())
+	}
+	// Unfocused login fields must not receive the paste.
+	if m.loginInputs[1].Value() != "" {
+		t.Fatalf("paste leaked into unfocused login field: %q", m.loginInputs[1].Value())
+	}
+}
+
 func TestProgramStatusReflectsLoading(t *testing.T) {
 	zone.NewGlobal()
 	InitStyles()
@@ -146,6 +195,17 @@ func TestProgramStatusReflectsLoading(t *testing.T) {
 	m.loading = true
 	if v := m.View(); v.ProgramStatus.State != tea.ProgramStateWorking {
 		t.Fatalf("expected working program status while loading, got %+v", v.ProgramStatus)
+	}
+	m.loading = false
+	m.err = errMsg{err: fmt.Errorf("boom")}.err
+	if v := m.View(); v.ProgramStatus.State != tea.ProgramStateError || v.ProgramStatus.Message != "boom" {
+		t.Fatalf("expected error program status, got %+v", v.ProgramStatus)
+	}
+	// A successful result clears the error, so the status does not stick.
+	res, _ := m.Update(songsResultMsg{songs: []api.Song{{Title: "Song"}}})
+	m = res.(model)
+	if v := m.View(); v.ProgramStatus.State != tea.ProgramStateIdle {
+		t.Fatalf("expected idle program status after successful result, got %+v", v.ProgramStatus)
 	}
 }
 

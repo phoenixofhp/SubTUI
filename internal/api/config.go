@@ -60,6 +60,7 @@ type App struct {
 
 type Theme struct {
 	DisplayAlbumArt bool     `toml:"display_album_art"`
+	MosaicCoverArt  bool     `toml:"mosaic_cover_art" comment:"Always render cover art as a mosaic, even on terminals that support native images (Kitty/Sixel/iTerm2)"`
 	Subtle          []string `toml:"subtle"`
 	Highlight       []string `toml:"highlight"`
 	Special         []string `toml:"special"`

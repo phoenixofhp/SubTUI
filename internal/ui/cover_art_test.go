@@ -87,6 +87,40 @@ func TestUseNativeCoverArt(t *testing.T) {
 	if !m.useNativeCoverArt() {
 		t.Fatal("expected native rendering for Kitty terminals")
 	}
+	m.imageSupport.Protocol = tea.ImageProtocolSixel
+	if !m.useNativeCoverArt() {
+		t.Fatal("expected native rendering for Sixel terminals")
+	}
+	m.imageSupport.Protocol = tea.ImageProtocolITerm2
+	if !m.useNativeCoverArt() {
+		t.Fatal("expected native rendering for iTerm2 terminals")
+	}
+	// An unresolved Auto protocol must not trigger native rendering:
+	// Bubble Tea resolves it before sending ImageSupportMsg, but the
+	// whitelist must not rely on that invariant.
+	m.imageSupport.Protocol = tea.ImageProtocolAuto
+	if m.useNativeCoverArt() {
+		t.Fatal("expected mosaic fallback for Auto protocol")
+	}
+}
+
+func TestUseNativeCoverArtMosaicConfig(t *testing.T) {
+	m := model{
+		coverArt:          solidImage(500, 500),
+		imageSupportKnown: true,
+		imageSupport:      tea.ImageSupportMsg{Protocol: tea.ImageProtocolKitty},
+	}
+	api.AppConfig.Theme.MosaicCoverArt = true
+	t.Cleanup(func() { api.AppConfig.Theme.MosaicCoverArt = false })
+
+	if m.useNativeCoverArt() {
+		t.Fatal("expected mosaic rendering when mosaic_cover_art is enabled")
+	}
+	// With the option off, the same Kitty setup uses native rendering.
+	api.AppConfig.Theme.MosaicCoverArt = false
+	if !m.useNativeCoverArt() {
+		t.Fatal("expected native rendering when mosaic_cover_art is disabled")
+	}
 }
 
 func TestCoverArtFillsMediaPlayerPane(t *testing.T) {

@@ -28,32 +28,58 @@ const (
 	liveSearchMinChars = 2
 )
 
+const (
+	// searchHeaderSlack is the number of columns reserved around the
+	// search input so the header (searchbarContent) does not wrap:
+	// "Search: " (8) + the textinput prompt/overhead (3) + 3 columns
+	// of border/gap slack.
+	searchHeaderSlack = 14
+	// loginHeaderSlack is the number of columns reserved around a
+	// login input: the longest prompt ("Username: ", 10) + the login
+	// box padding (4*2) + its border (2) + 1 column of slack.
+	loginHeaderSlack    = 21
+	searchInputMinWidth = 10
+	searchInputMaxWidth = 156 // matches textInput CharLimit in InitialModel
+	loginInputMinWidth  = 10
+	loginInputMaxWidth  = 30 // matches initialLoginInputs
+)
+
+// filterControlWidth returns the display width of the "< Songs >" filter
+// control rendered by searchbarContent, derived from the actual name so
+// a longer filter name cannot silently overflow the header.
+func filterControlWidth(m model) int {
+	name := "Songs"
+	switch m.filterMode {
+	case filterAlbums:
+		name = "Albums"
+	case filterArtist:
+		name = "Artist"
+	}
+	return len("< " + name + " >")
+}
+
 func (m model) handleWindowResize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 	m.width = msg.Width
 	m.height = msg.Height
 
-	// The search input must leave room for "Search: " (8) and the filter
-	// controls, otherwise the header wraps onto two lines. The prompt
-	// plus the input's +1 display width add 3 more, and the
-	// "[Read-Only]" marker widens the right side by 13. Cap at the
-	// character limit so very wide terminals do not over-allocate.
-	filterName := 5 // "Songs"
-	switch m.filterMode {
-	case filterAlbums, filterArtist:
-		filterName = 6
-	}
-	rightWidth := 4 + filterName // "< Songs >"
+	// The search input must leave room for the filter controls and the
+	// "[Read-Only]" marker, otherwise the header wraps onto two lines.
+	// Cap at the character limit so very wide terminals do not
+	// over-allocate.
+	rightWidth := filterControlWidth(m)
 	if m.readOnly {
-		rightWidth += 13 // "[Read-Only]  "
+		rightWidth += len("[Read-Only]") + 2
 	}
-	m.textInput.SetWidth(max(10, min(156, m.width-14-rightWidth)))
+	m.textInput.SetWidth(max(searchInputMinWidth,
+		min(searchInputMaxWidth, m.width-searchHeaderSlack-rightWidth)))
 
 	// Login fields are fixed 30 wide in InitialModel; on narrow
-	// terminals the box would overflow the screen.
-	if m.viewMode == viewLogin {
-		for i := range m.loginInputs {
-			m.loginInputs[i].SetWidth(max(10, min(30, m.width-21)))
-		}
+	// terminals the box would overflow the screen. Resize them on
+	// every resize, not only while in login mode, so a terminal
+	// resized before entering login still gets fitting widths.
+	for i := range m.loginInputs {
+		m.loginInputs[i].SetWidth(max(loginInputMinWidth,
+			min(loginInputMaxWidth, m.width-loginHeaderSlack)))
 	}
 
 	// A smaller window must not strand the cursor past the end of the
@@ -97,11 +123,6 @@ func (m model) handleWindowResize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 func (m model) handleImageSupport(msg tea.ImageSupportMsg) (tea.Model, tea.Cmd) {
 	m.imageSupport = msg
 	m.imageSupportKnown = true
-	return m, nil
-}
-
-func (m model) handleKeyboardEnhancements(msg tea.KeyboardEnhancementsMsg) (tea.Model, tea.Cmd) {
-	m.keyboardEnhancements = msg
 	return m, nil
 }
 
@@ -328,6 +349,7 @@ func (m model) handleLoginResult(msg loginResultMsg) (tea.Model, tea.Cmd) {
 
 func (m model) handlePlaylistResult(msg playlistResultMsg) (tea.Model, tea.Cmd) {
 	m.playlists = msg.playlists
+	m.err = nil // a successful request supersedes a previous error
 	return m, nil
 }
 
@@ -362,6 +384,7 @@ func (m model) handleLiveSearchTick(msg liveSearchTickMsg) (tea.Model, tea.Cmd) 
 	}
 
 	m.loading = true
+	m.err = nil // a new search supersedes a previous error
 	m.viewMode = viewList
 	m.pageOffset = 0
 	m.pageHasMore = true
@@ -555,6 +578,7 @@ func (m model) handleStatus(msg statusMsg) (tea.Model, tea.Cmd) {
 
 func (m model) handleSongResult(msg songsResultMsg) (tea.Model, tea.Cmd) {
 	m.loading = false
+	m.err = nil // a successful request supersedes a previous error
 	m = m.focusAfterSearch()
 
 	songs := applyExclusionFilters(m, msg.songs)
@@ -577,6 +601,7 @@ func (m model) handleSongResult(msg songsResultMsg) (tea.Model, tea.Cmd) {
 
 func (m model) handleAlbumResult(msg albumsResultMsg) (tea.Model, tea.Cmd) {
 	m.loading = false
+	m.err = nil // a successful request supersedes a previous error
 	m = m.focusAfterSearch()
 	m.pageHasMore = (len(msg.albums) == 150)
 
@@ -593,6 +618,7 @@ func (m model) handleAlbumResult(msg albumsResultMsg) (tea.Model, tea.Cmd) {
 
 func (m model) handleArtistsResult(msg artistsResultMsg) (tea.Model, tea.Cmd) {
 	m.loading = false
+	m.err = nil // a successful request supersedes a previous error
 	m = m.focusAfterSearch()
 	m.pageHasMore = (len(msg.artists) == 150)
 

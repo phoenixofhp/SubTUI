@@ -38,6 +38,32 @@ func TestDefaultConfigProvidesCacheDefaults(t *testing.T) {
 	}
 }
 
+func TestDefaultConfigMosaicCoverArtOff(t *testing.T) {
+	var config Config
+	if err := toml.Unmarshal(defaultConfig, &config); err != nil {
+		t.Fatalf("decode default config: %v", err)
+	}
+	if config.Theme.MosaicCoverArt {
+		t.Error("mosaic_cover_art is on by default, want off (native when supported)")
+	}
+	if !config.Theme.DisplayAlbumArt {
+		t.Error("display_album_art is off by default, want on")
+	}
+}
+
+func TestUserConfigOverridesMosaicCoverArt(t *testing.T) {
+	var config Config
+	if err := toml.Unmarshal(defaultConfig, &config); err != nil {
+		t.Fatalf("decode default config: %v", err)
+	}
+	if err := toml.Unmarshal([]byte("[theme]\nmosaic_cover_art = true\n"), &config); err != nil {
+		t.Fatalf("decode user config: %v", err)
+	}
+	if !config.Theme.MosaicCoverArt {
+		t.Error("user override did not enable mosaic_cover_art")
+	}
+}
+
 func TestUserConfigOverridesCacheDefaults(t *testing.T) {
 	var config Config
 	if err := toml.Unmarshal(defaultConfig, &config); err != nil {

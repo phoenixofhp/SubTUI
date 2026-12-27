@@ -98,8 +98,12 @@ func checkViewDims(t *testing.T, label string, content string, w, h int) {
 			maxW = x
 		}
 	}
-	if len(lines) != h || maxW > w {
-		t.Errorf("%s %dx%d: lines=%d maxW=%d (want %d lines, maxW<=%d)", label, w, h, len(lines), maxW, h, w)
+	// The view must fill the terminal exactly: every rendered screen
+	// is built from panes of Width(m.width), Place pads to the size,
+	// and cropToSize pads the too-small view, so a narrower maxW
+	// would mean a layout regression, not a harmless slack.
+	if len(lines) != h || maxW != w {
+		t.Errorf("%s %dx%d: lines=%d maxW=%d (want %d lines, maxW=%d)", label, w, h, len(lines), maxW, h, w)
 	}
 }
 

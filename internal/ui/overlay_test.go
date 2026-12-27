@@ -28,6 +28,43 @@ func TestCompositeCenteredOverlaysForeground(t *testing.T) {
 	}
 }
 
+func TestCompositeCenteredClipsOversizedForeground(t *testing.T) {
+	// The help popup (74x32) on a 50x25 terminal takes the oversized
+	// path: the result must stay exactly 50x25, truncated, not
+	// returned larger than the screen.
+	bgLines := make([]string, 25)
+	for i := range bgLines {
+		bgLines[i] = strings.Repeat("x", 50)
+	}
+	bg := strings.Join(bgLines, "\n")
+	fgLines := make([]string, 32)
+	for i := range fgLines {
+		fgLines[i] = strings.Repeat("0123456789", 8)[:74] // 74 wide
+	}
+	fg := strings.Join(fgLines, "\n")
+
+	got := compositeCentered(fg, bg)
+	lines := strings.Split(got, "\n")
+	if len(lines) != 25 {
+		t.Fatalf("oversized composite has %d lines, want 25", len(lines))
+	}
+	for i, line := range lines {
+		if len(line) != 50 {
+			t.Fatalf("oversized composite line %d is %d wide, want 50", i, len(line))
+		}
+	}
+	if lines[0][:10] != "0123456789" {
+		t.Fatalf("oversized composite lost the foreground content: %q", lines[0][:10])
+	}
+	// A foreground taller than the background but narrower takes the
+	// same clipping path: first bgHeight lines, padded to bgWidth.
+	got = compositeCentered("AB\nCD\nEF", "0123456789\n0123456789")
+	lines = strings.Split(got, "\n")
+	if len(lines) != 2 || lines[0] != "AB        " || lines[1] != "CD        " {
+		t.Fatalf("tall foreground composite = %q, want AB/CD padded to 10", got)
+	}
+}
+
 func TestCompositeCenteredSingleLineAndEmpty(t *testing.T) {
 	if got := compositeCentered("fg", "bg"); got != "fg" {
 		t.Fatalf("single-line composite = %q, want fg", got)

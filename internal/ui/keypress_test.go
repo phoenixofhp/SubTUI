@@ -42,6 +42,18 @@ func TestPhysicalKeyString(t *testing.T) {
 		// Special keys stay layout independent.
 		{"enter", tea.Key{Code: tea.KeyEnter}, "enter"},
 		{"shift+tab", tea.Key{Code: tea.KeyTab, Mod: tea.ModShift}, "shift+tab"},
+		// Arrow and page keys carry BaseCode under the Kitty Keyboard
+		// Protocol; their codes are > unicode.MaxRune, so they must
+		// still take the Keystroke() path, not the BaseCode one.
+		{"up with BaseCode", tea.Key{Code: tea.KeyUp, BaseCode: tea.KeyUp}, "up"},
+		{"down with BaseCode", tea.Key{Code: tea.KeyDown, BaseCode: tea.KeyDown}, "down"},
+		{"pgup with BaseCode", tea.Key{Code: tea.KeyPgUp, BaseCode: tea.KeyPgUp}, "pgup"},
+		{"pgdown with BaseCode", tea.Key{Code: tea.KeyPgDown, BaseCode: tea.KeyPgDown}, "pgdown"},
+		{"home with BaseCode", tea.Key{Code: tea.KeyHome, BaseCode: tea.KeyHome}, "home"},
+		{"end with BaseCode", tea.Key{Code: tea.KeyEnd, BaseCode: tea.KeyEnd}, "end"},
+		{"f1 with BaseCode", tea.Key{Code: tea.KeyF1, BaseCode: tea.KeyF1}, "f1"},
+		{"ctrl+up with BaseCode", tea.Key{Code: tea.KeyUp, BaseCode: tea.KeyUp, Mod: tea.ModCtrl}, "ctrl+up"},
+		{"ctrl+space with BaseCode", tea.Key{Code: ' ', BaseCode: ' ', Mod: tea.ModCtrl}, "ctrl+space"},
 		// Without BaseCode, fall back to the textual representation.
 		{"fallback k", tea.Key{Code: 'k', Text: "k"}, "k"},
 	}
